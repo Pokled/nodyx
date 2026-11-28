@@ -166,6 +166,23 @@
 				<option value="">{t('hpe.tag_pick')}</option>
 				{#each ctx.tags ?? [] as tg (tg.slug)}<option value={tg.slug}>{tg.name} ({t('hpe.topics_n', { n: String(tg.thread_count ?? 0) })})</option>{/each}
 			</select>
+		{:else if field.type === 'categories'}
+			{@const picked = Array.isArray(value) ? (value as string[]) : []}
+			{#if categories.length}
+				<ul class="fi-checks" role="group" aria-label={tr(field.label)}>
+					{#each categories as c (c.slug)}
+						<li>
+							<label class="fi-check" style="padding-left:{8 + (c.depth ?? 0) * 14}px">
+								<input type="checkbox" checked={picked.includes(c.slug)} onchange={e => onchange((e.currentTarget as HTMLInputElement).checked ? [...picked, c.slug] : picked.filter(x => x !== c.slug))} />
+								<span>{c.name}</span>
+								<small>{t('hpe.topics_n', { n: String(c.thread_count ?? 0) })}</small>
+							</label>
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<span class="fi-help">{t('hpe.no_categories')}</span>
+			{/if}
 		{:else if field.type === 'category'}
 			<select {id} value={str} onchange={e => onchange((e.currentTarget as HTMLSelectElement).value)}>
 				<option value="">{t('hpe.category_pick')}</option>
@@ -207,12 +224,19 @@
 {/if}
 
 <style>
-	.fi { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+	.fi { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; min-width: 0; }
 	.fi-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 	.fi-label { font-weight: 600; }
 	.fi-count { font-size: 12px; color: var(--nx-text-muted); font-variant-numeric: tabular-nums; }
 	.fi-help { font-size: 12px; color: var(--nx-text-muted); line-height: 1.4; }
 	.fi-bad { font-size: 12px; color: var(--nx-bad); }
+	.fi-checks { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; border: 1px solid var(--nx-border); border-radius: var(--nx-r-controle, 6px); background: var(--nx-surface); }
+	.fi-check { display: flex; align-items: center; gap: 8px; padding: 7px 10px; cursor: pointer; border-top: 1px solid var(--nx-border-soft); }
+	li:first-child > .fi-check { border-top: 0; }
+	.fi-check:hover { background: var(--nx-bg); }
+	.fi-check input { accent-color: var(--nx-header-accent); width: 16px; height: 16px; flex-shrink: 0; }
+	.fi-check span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.fi-check small { color: var(--nx-text-muted); font-size: 12px; white-space: nowrap; }
 	.fi-calc { font-size: 12.5px; color: var(--nx-text-muted); line-height: 1.45; padding: 6px 8px; border-radius: var(--nx-r-etiquette, 4px); background: var(--nx-bg); }
 	.fi-mt { margin-top: 6px; }
 	.fi :is(input[type=text], input[type=number], textarea, select) {
@@ -254,6 +278,7 @@
 
 	/* Liste */
 	.fi-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+	.fi-list, .fi-item, .fi-item-body { min-width: 0; }
 	.fi-item { border: 1px solid var(--nx-border); border-radius: var(--nx-r-controle, 6px); background: var(--nx-surface); }
 	.fi-item.on { border-color: var(--nx-header-accent); box-shadow: 0 0 0 1px var(--nx-header-accent); }
 	.fi-item-head { display: flex; align-items: center; }

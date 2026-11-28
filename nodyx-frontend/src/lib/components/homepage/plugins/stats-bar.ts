@@ -29,6 +29,8 @@ const plugin: WidgetPlugin = {
 	],
 	anatomy:   () => [{ labelKey: `${K}anat_l`, textKey: `${K}anat` }],
 	normalize: config => (Array.isArray(config.items) ? config : { ...config, items: legacyItems(config) }),
+	// Contenu de départ : trois chiffres que toute communauté a
+	starter:   () => ({ items: ['members', 'online', 'threads'].map(measure => ({ measure, category: '', tag: '', label: '' })) }),
 }
 
 export default plugin

@@ -106,7 +106,8 @@
 	function addBlock(widget: string) {
 		const p = PLUGIN_REGISTRY[widget]
 		if (!p) return
-		const nb = { widget, config: defaultsFor(p.schema, p.advanced ?? []) }
+		// R11 : un bloc ajouté arrive avec son contenu de départ, jamais vide et invisible
+		const nb = { widget, config: { ...defaultsFor(p.schema, p.advanced ?? []), ...(p.starter?.(k => tFn(k)) ?? {}) } }
 		const before = new Set(blocks.map(b => b.id))
 		const next = addTarget?.kind === 'empty'
 			? insertIntoEmpty(blocks, addTarget.emptyId, nb)
@@ -194,7 +195,11 @@
 	/** « Ajouter un bloc ici » entre deux rangées : le bloc ira sous la rangée du dessus. */
 	function startAddBelow(blockId: string) { addTarget = { kind: 'after', blockId }; openAdd() }
 	let searchEl = $state<HTMLInputElement | null>(null)
-	function openAdd() { tab = 'add'; selectedId = null; addQuery = ''; setTimeout(() => searchEl?.focus(), 0) }
+	/** Ouvrir le catalogue : le bloc choisi devient la cible (« sous ce bloc »), puis on le désélectionne. */
+	function openAdd() {
+		if (!addTarget && selectedId) addTarget = { kind: 'after', blockId: selectedId }
+		tab = 'add'; selectedId = null; addQuery = ''; setTimeout(() => searchEl?.focus(), 0)
+	}
 
 	// ── Thème : la page de l'éditeur ressemble à la page publiée ──────────────
 	const shellTheme = $derived(($shellPreview ?? (page.data as { shellTheme?: ShellTheme | null }).shellTheme ?? null) as ShellTheme | null)
@@ -641,6 +646,8 @@
 	.ed-p { color: var(--nx-text-muted); font-size: 13px; line-height: 1.5; margin: 0; }
 	.ed-sec { display: grid; gap: 14px; padding: 14px 16px; border-bottom: 1px solid var(--nx-border); }
 	.ed-sec > h3 { font-size: 13px; font-weight: 600; margin: 0; }
+	/* Une grille refuse sinon de rétrécir sous la largeur de son contenu (noms longs) */
+	.ed-sec > :global(*) { min-width: 0; }
 	.ed-sec :global(.fi) { margin-bottom: 0; }
 	.ed-ch { display: grid; gap: 5px; }
 	.ed-lb { font-weight: 500; font-size: 13px; }
