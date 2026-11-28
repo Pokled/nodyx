@@ -39,6 +39,7 @@ import taskRoutes            from './routes/tasks'
 import honeypotRoutes        from './routes/honeypot'
 import totpRoutes            from './routes/totp'
 import wikiRoutes            from './routes/wiki'
+import creationsRoutes, { creationsAdminRoutes } from './routes/creations'
 import socialRoutes          from './routes/social'
 import memberRoutes          from './routes/members'
 import { widgetStoreRoutes } from './routes/widgetStore'
@@ -249,6 +250,8 @@ server.register(taskRoutes,           { prefix: '/api/v1/tasks' })
 server.register(honeypotRoutes,       { prefix: '/api/v1' })
 server.register(totpRoutes,           { prefix: '/api/v1/auth/totp' })
 server.register(wikiRoutes,           { prefix: '/api/v1/wiki' })
+server.register(creationsRoutes,      { prefix: '/api/v1/creations' })
+server.register(creationsAdminRoutes, { prefix: '/api/v1/admin/creations' })
 server.register(socialRoutes,         { prefix: '/api/v1/social' })
 server.register(memberRoutes,         { prefix: '/api/v1/members' })
 server.register(widgetStoreRoutes,    { prefix: '/api/v1' })
