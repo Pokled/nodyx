@@ -2,6 +2,7 @@ import type { PageServerLoad } from './$types';
 import { apiFetch } from '$lib/api';
 import { layoutUsesTags, measureExtras } from '$lib/homepage/measures';
 import { upcomingEvents } from '$lib/homepage/agenda';
+import { layoutUsesNow, nowOf } from '$lib/homepage/now';
 
 export const load: PageServerLoad = async ({ fetch, parent }) => {
 	const { modules, ssrLocale } = await parent()
@@ -35,11 +36,18 @@ export const load: PageServerLoad = async ({ fetch, parent }) => {
 	]);
 
 	// Chiffres (lot L4) : les tags ne sont chargés que si un chiffre de la grille publiée en
-	// compte ; catégories et événements sont déjà là.
-	const tagsJson: { tags?: unknown } = layoutUsesTags(gridJson.layout)
-		? await apiFetch(fetch, '/instance/tags').then(r => (r.ok ? r.json() : {})).catch(() => ({}))
-		: {}
+	// compte ; catégories et événements sont déjà là. « En ce moment » (lot L8) : seulement si la
+	// grille a le bloc ou le chiffre « en vocal ». Les deux partent ensemble.
+	const [tagsJson, nowJson]: [{ tags?: unknown }, unknown] = await Promise.all([
+		layoutUsesTags(gridJson.layout)
+			? apiFetch(fetch, '/instance/tags').then(r => (r.ok ? r.json() : {})).catch(() => ({}))
+			: Promise.resolve({}),
+		layoutUsesNow(gridJson.layout)
+			? apiFetch(fetch, '/instance/now').then(r => (r.ok ? r.json() : null)).catch(() => null)
+			: Promise.resolve(null),
+	])
 	const extras = measureExtras({ categories: catJson.categories, tags: tagsJson.tags, events: eventsJson?.events })
+	const nowState = nowOf(nowJson)
 
 	// Resolve hero-banner dynamic variant server-side (live > event > night > default)
 	// and inject into the hero-banner widget config so the component gets it pre-resolved
@@ -103,6 +111,9 @@ export const load: PageServerLoad = async ({ fetch, parent }) => {
 			...extras,
 			// Ce que le bloc « À venir » lit (lot L3)
 			events: upcomingEvents(eventsJson?.events),
+			// Ce que « En ce moment » et le chiffre « en vocal » lisent (lot L8)
+			now:         nowState,
+			voice_total: nowState.voice_total,
 		},
 		categories:    catJson.categories      ?? [],
 		threads:       threadsJson.threads      ?? [],

@@ -25,6 +25,7 @@ const isUniqueViolation = (err: unknown) => (err as { code?: string } | null)?.c
 import { io } from '../socket/io'
 import { buildIceServers } from '../socket/voice'
 import { countActiveMembers } from '../models/memberCount'
+import { buildInstanceNow } from '../services/instanceNow'
 
 // ── ESY Key (lazy-loaded once from disk) ─────────────────────────────────────
 
@@ -639,6 +640,24 @@ export default async function instanceRoutes(app: FastifyInstance) {
       LIMIT  $1
     `, communityId ? [lim, communityId] : [lim])
     return reply.send({ events: rows })
+  })
+
+  // ── GET /api/v1/instance/now ──────────────────────────────────────────────
+  // « En ce moment » (lot L8, SPECS/NODYX_EDITEUR_ACCUEIL_CDC.md § 5.3 bis) : salons vocaux
+  // occupés (pseudo + avatar, 4 au plus) et salons texte actifs dans l'heure (nombre de
+  // messages, jamais leur texte). Public : rien qu'un membre ne voie déjà dans le chat.
+  // Cache Redis 15 s : la page d'accueil la rafraîchit toutes les 30 s.
+  app.get('/now', { preHandler: [rateLimit] }, async (_request, reply) => {
+    const CACHE_KEY = 'instance:now'
+    const cached = await redis.get(CACHE_KEY).catch(() => null)
+    if (cached) return reply.header('X-Cache', 'HIT').send(JSON.parse(cached))
+
+    const communityId = await getCommunityId()
+    if (!communityId) return reply.send({ voice: [], voice_total: 0, chat: [] })
+
+    const data = await buildInstanceNow(communityId, (sql, params) => db.query(sql, params), io)
+    await redis.setex(CACHE_KEY, 15, JSON.stringify(data)).catch(() => {})
+    return reply.header('X-Cache', 'MISS').send(data)
   })
 
   // ── GET /api/v1/instance/homepage ─────────────────────────────────────────

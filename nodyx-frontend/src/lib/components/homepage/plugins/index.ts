@@ -18,6 +18,7 @@ import vitrine            from './vitrine'
 import metiers            from './metiers'
 import etapes             from './etapes'
 import agenda             from './agenda'
+import now                from './now'
 
 export const PLUGIN_REGISTRY: Record<string, WidgetPlugin> = {
 	[heroBanner.id]:         heroBanner,
@@ -34,6 +35,7 @@ export const PLUGIN_REGISTRY: Record<string, WidgetPlugin> = {
 	[metiers.id]:            metiers,
 	[etapes.id]:             etapes,
 	[agenda.id]:             agenda,
+	[now.id]:                now,
 }
 
 // Liste ordonnée pour le catalogue admin (phases croissantes, puis alphabétique)
