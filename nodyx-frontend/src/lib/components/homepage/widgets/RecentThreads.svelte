@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { sharedJson } from '$lib/homepage/sharedJson'
-	import { onMount } from 'svelte'
 	import { replyCount } from '$lib/forumCounts';
 	import { t, locale } from '$lib/i18n'
 	import { thumb, thumbSrcset } from '$lib/thumb'
@@ -33,9 +32,13 @@
 
 	let { config }: Props = $props()
 
-	const limit       = $derived(Math.min(10, Math.max(1, Number(config.limit ?? 5))))
+	// Un nombre illisible (ancienne page, saisie à la main) retombe sur 5 au lieu d'une liste vide
+	const limit       = $derived(Math.min(10, Math.max(1, Math.floor(Number(config.limit ?? 5)) || 5)))
 	const style       = $derived((config.style       as string)  ?? 'list')
 	const categoryId  = $derived((config.category_id as string)  ?? '')
+	// Une ancienne page a pu garder l'identifiant (UUID) au lieu de l'adresse : le cœur filtre les
+	// deux, mais /forum/<uuid>/new n'existe pas. Le lien « écrire le premier sujet » exige l'adresse.
+	const categorySlug = $derived(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(categoryId) ? '' : categoryId)
 	const showAvatar  = $derived((config.show_avatar  as boolean) ?? true)
 	const showCat     = $derived((config.show_category as boolean) ?? true)
 	const showDate    = $derived((config.show_date    as boolean) ?? true)
@@ -45,23 +48,20 @@
 	let threads = $state<Thread[]>([])
 	let loading = $state(true)
 
-	onMount(async () => {
-		try {
-			// Deux widgets « derniers sujets » sur l'accueil : un seul appel (sharedJson)
-			const body = await sharedJson<{ threads: Thread[] }>('/api/v1/instance/threads/recent')
-			if (body) {
-				const data = body.threads
-				let filtered = data
-				if (categoryId) {
-					filtered = data.filter(t =>
-						t.category_id === categoryId ||
-						(t as any).category_slug === categoryId
-					)
-				}
-				threads = filtered.slice(0, limit)
-			}
-		} catch { /* skip */ }
-		loading = false
+	// La catégorie se filtre dans le cœur (lot L7) : filtrer ici les 10 derniers sujets du forum
+	// faisait paraître vide une catégorie calme qui avait pourtant des sujets. Le chargement suit
+	// la catégorie et le nombre choisis (dans l'éditeur, ils changent sans recharger la page).
+	// Deux widgets identiques sur l'accueil : un seul appel (sharedJson, par adresse).
+	const url = $derived(`/api/v1/instance/threads/recent?limit=${limit}${categoryId ? `&category=${encodeURIComponent(categoryId)}` : ''}`)
+	$effect(() => {
+		const u = url
+		let stale = false
+		loading = true
+		sharedJson<{ threads: Thread[] }>(u)
+			.then(body => { if (!stale) threads = body ? body.threads.slice(0, limit) : [] })
+			.catch(() => { if (!stale) threads = [] })
+			.finally(() => { if (!stale) loading = false })
+		return () => { stale = true }
 	})
 
 	function timeAgo(dateStr: string): string {
@@ -93,7 +93,15 @@
 		</div>
 
 	{:else if threads.length === 0}
-		<div class="rt-empty">{tFn('widgets.no_recent_threads')}</div>
+		{#if categoryId}
+			<!-- R11 : une catégorie vide invite à écrire le premier sujet -->
+			<div class="rt-empty">
+				<p>{tFn('hpw.threads.empty_category')}</p>
+				{#if categorySlug}<a class="rt-first" href="/forum/{encodeURIComponent(categorySlug)}/new">{tFn('hpw.threads.write_first')}</a>{/if}
+			</div>
+		{:else}
+			<div class="rt-empty">{tFn('widgets.no_recent_threads')}</div>
+		{/if}
 
 	{:else if style === 'cards'}
 		<div class="rt-cards">
@@ -376,4 +384,7 @@
 	@media (max-width: 639px) {
 		.rt-cards { grid-template-columns: 1fr 1fr; }
 	}
+	.rt-empty p { margin: 0 0 12px; }
+	.rt-first { display: inline-flex; align-items: center; min-height: 38px; padding: 0 16px; border-radius: var(--nx-r-controle, 6px); background: var(--np); color: var(--nx-on-accent, #fff); font-weight: 600; text-decoration: none; }
+	.rt-first:hover { background: var(--nx-header-accent-strong, var(--np)); }
 </style>
