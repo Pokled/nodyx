@@ -22,6 +22,8 @@ export const RESERVED_EXTENSION_IDS: ReadonlySet<string> = new Set([
   'social-links-bar',
   'twitch-stream',
   'vitrine',
+  'metiers',
+  'etapes',
   // Préfixes de service, réservés pour éviter toute confusion d'origine
   'nodyx',
   'core',

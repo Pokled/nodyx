@@ -93,4 +93,7 @@ export interface WidgetPlugin {
 	 *  idempotente ; l'éditeur ne l'applique qu'au premier réglage modifié, pour qu'une page
 	 *  relue telle quelle reste « Publiée ». */
 	normalize?:   (config: Record<string, unknown>) => Record<string, unknown>
+	/** Le contenu de départ d'un bloc ajouté (R11 : jamais un bloc vide et invisible). Écrit en
+	 *  clés i18n, résolu dans la langue de l'admin au moment de l'ajout. */
+	starter?:     (t: (key: string) => string) => Record<string, unknown>
 }

@@ -30,6 +30,7 @@ export const CATALOG: CatalogEntry[] = [
 	{ id: 'hero-banner', group: 'welcome', ...k('hero-banner'), sketch: [r(0, 0, 100, 56, 'ink'), r(28, 18, 44, 7, 'soft'), r(38, 32, 24, 8, 'accent')] },
 	{ id: 'header', group: 'welcome', ...k('header'), sketch: [r(0, 0, 100, 56, 'soft'), r(8, 30, 18, 18, 'ink'), r(30, 34, 40, 7, 'ink')] },
 	{ id: 'announcement-banner', group: 'welcome', ...k('announcement-banner'), sketch: [r(0, 22, 100, 12, 'accent'), r(8, 26, 50, 4, 'soft')] },
+	{ id: 'etapes', group: 'welcome', ...k('etapes'), sketch: [r(0, 10, 23, 36, 'soft'), r(3, 14, 6, 6, 'accent'), r(25.6, 10, 23, 36, 'soft'), r(28.6, 14, 6, 6, 'accent'), r(51.2, 10, 23, 36, 'soft'), r(54.2, 14, 6, 6, 'accent'), r(76.8, 10, 23.2, 36, 'soft'), r(79.8, 14, 6, 6, 'accent')] },
 	{ id: 'join-card', group: 'welcome', ...k('join-card'), sketch: [r(14, 6, 72, 44, 'soft'), r(24, 14, 40, 6, 'ink'), r(24, 24, 52, 4, 'soft'), r(24, 34, 52, 9, 'accent')] },
 	// ── Montrer la vie ──
 	{ id: 'stats-bar', group: 'life', ...k('stats-bar'), sketch: [r(0, 16, 23, 24, 'accent'), r(25.6, 16, 23, 24, 'soft'), r(51.2, 16, 23, 24, 'soft'), r(76.8, 16, 23, 24, 'soft')] },
@@ -38,6 +39,7 @@ export const CATALOG: CatalogEntry[] = [
 	// ── Mettre en avant ──
 	{ id: 'article-slideshow', group: 'highlight', ...k('article-slideshow'), sketch: [r(0, 0, 100, 44, 'ink'), r(40, 50, 6, 4, 'accent'), r(50, 50, 6, 4, 'soft'), r(60, 50, 6, 4, 'soft')] },
 	{ id: 'articles-showcase', group: 'highlight', ...k('articles-showcase'), sketch: [r(0, 0, 31, 30, 'ink'), r(34.5, 0, 31, 30, 'accent'), r(69, 0, 31, 30, 'soft'), r(0, 36, 26, 5, 'soft'), r(34.5, 36, 26, 5, 'soft'), r(69, 36, 26, 5, 'soft')] },
+	{ id: 'metiers', group: 'highlight', ...k('metiers'), sketch: [r(0, 0, 14, 7, 'ink'), r(16, 0, 14, 7, 'soft'), r(32, 0, 14, 7, 'soft'), r(0, 14, 44, 7, 'ink'), r(0, 26, 44, 9, 'soft'), r(0, 38, 44, 9, 'soft'), r(52, 14, 48, 42, 'accent')] },
 	{ id: 'social-links-bar', group: 'highlight', ...k('social-links-bar'), sketch: [r(14, 20, 14, 14, 'accent'), r(32, 20, 14, 14, 'soft'), r(50, 20, 14, 14, 'soft'), r(68, 20, 14, 14, 'soft')] },
 ]
 

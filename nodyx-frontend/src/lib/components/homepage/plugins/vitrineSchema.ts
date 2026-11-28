@@ -67,3 +67,8 @@ export function normalizeVitrine(config: Record<string, unknown>): Record<string
 	}
 	return { ...rest, tiles, badge: s(config.badge) || s(img1_badge) }
 }
+
+/** Le contenu de départ : le titre, la phrase et le bouton d'exemple ; les affiches, l'admin les choisit. */
+export function vitrineStarter(t: (k: string) => string): Record<string, unknown> {
+	return { title: t(`${K}title_ph`), text: t(`${K}text_ph`), cta_text: t(`${K}cta_text_ph`), cta_url: '/auth/register', tiles: [], disp: 'grande' }
+}
