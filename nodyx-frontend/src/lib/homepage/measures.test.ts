@@ -43,6 +43,11 @@ describe('ce que le bloc Chiffres compte', () => {
 		expect(measureValue({ measure: 'event' }, CTX, NOW)).toMatchObject({ n: 6, shown: '6 j', href: '/calendar/e1' })
 	})
 
+	it('les personnes en vocal (lot L8) : le clic ouvre le chat, personne = le chiffre ne s’affiche pas', () => {
+		expect(measureValue({ measure: 'voice' }, { ...CTX, voice_total: 7 }, NOW)).toEqual({ n: 7, shown: '7', href: '/chat', defaultLabel: { key: 'hpe.m_voice_label' } })
+		expect(measureValue({ measure: 'voice' }, CTX, NOW).n).toBe(0)
+	})
+
 	it('jours avant une date : arrondi au jour supérieur, jamais négatif', () => {
 		expect(daysUntil('2026-11-28T09:00:00Z', NOW)).toBe(1)
 		expect(daysUntil('2026-11-27T13:00:00Z', NOW)).toBe(1)

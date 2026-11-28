@@ -36,6 +36,7 @@ export const CATALOG: CatalogEntry[] = [
 	{ id: 'stats-bar', group: 'life', ...k('stats-bar'), sketch: [r(0, 16, 23, 24, 'accent'), r(25.6, 16, 23, 24, 'soft'), r(51.2, 16, 23, 24, 'soft'), r(76.8, 16, 23, 24, 'soft')] },
 	{ id: 'recent-threads', group: 'life', ...k('recent-threads'), sketch: [r(0, 4, 8, 8, 'accent'), r(12, 5, 70, 6, 'ink'), r(0, 20, 8, 8, 'soft'), r(12, 21, 60, 6, 'ink'), r(0, 36, 8, 8, 'soft'), r(12, 37, 66, 6, 'ink')] },
 	{ id: 'agenda', group: 'life', ...k('agenda'), sketch: [r(0, 4, 14, 14, 'accent'), r(18, 6, 56, 5, 'ink'), r(18, 13, 40, 4, 'soft'), r(0, 22, 14, 14, 'soft'), r(18, 24, 50, 5, 'ink'), r(18, 31, 36, 4, 'soft'), r(0, 40, 14, 14, 'soft'), r(18, 42, 60, 5, 'ink'), r(18, 49, 30, 4, 'soft')] },
+	{ id: 'now', group: 'life', ...k('now'), sketch: [r(0, 4, 48, 48, 'soft'), r(4, 9, 24, 5, 'ink'), r(4, 20, 28, 4, 'soft'), r(34, 18, 10, 8, 'accent'), r(4, 34, 22, 4, 'soft'), r(34, 32, 10, 8, 'accent'), r(52, 4, 48, 48, 'soft'), r(56, 9, 26, 5, 'ink'), r(56, 20, 30, 4, 'accent'), r(56, 34, 26, 4, 'accent')] },
 	{ id: 'twitch-stream', group: 'life', ...k('twitch-stream'), sketch: [r(0, 0, 70, 56, 'ink'), r(4, 4, 16, 6, 'accent'), r(74, 0, 26, 56, 'soft')] },
 	// ── Mettre en avant ──
 	{ id: 'article-slideshow', group: 'highlight', ...k('article-slideshow'), sketch: [r(0, 0, 100, 44, 'ink'), r(40, 50, 6, 4, 'accent'), r(50, 50, 6, 4, 'soft'), r(60, 50, 6, 4, 'soft')] },

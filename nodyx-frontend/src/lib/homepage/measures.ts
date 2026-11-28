@@ -3,13 +3,14 @@
 // bonne page. Un chiffre à zéro ne s'affiche pas : un visiteur ne voit jamais « 0 en ligne ».
 // Module pur : la valeur se calcule à partir de ce que la page a déjà chargé (le contexte).
 //
-// Pas encore ici : « les personnes en vocal » (il faut que le cœur l'expose, lot L8).
+// « En vocal » (lot L8) : les personnes en vocal maintenant, lues dans GET /instance/now.
 
-export type MeasureId = 'members' | 'online' | 'threads' | 'posts' | 'category' | 'tag' | 'event'
+export type MeasureId = 'members' | 'online' | 'threads' | 'posts' | 'category' | 'tag' | 'event' | 'voice'
 
 export const MEASURES: { id: MeasureId; nameKey: string; clickKey: string }[] = [
 	{ id: 'members', nameKey: 'hpe.m_members', clickKey: 'hpe.m_click_members' },
 	{ id: 'online', nameKey: 'hpe.m_online', clickKey: 'hpe.m_click_members' },
+	{ id: 'voice', nameKey: 'hpe.m_voice', clickKey: 'hpe.m_click_chat' },
 	{ id: 'threads', nameKey: 'hpe.m_threads', clickKey: 'hpe.m_click_forum' },
 	{ id: 'posts', nameKey: 'hpe.m_posts', clickKey: 'hpe.m_click_forum' },
 	{ id: 'category', nameKey: 'hpe.m_category', clickKey: 'hpe.m_click_category' },
@@ -21,6 +22,8 @@ export const MEASURES: { id: MeasureId; nameKey: string; clickKey: string }[] = 
 export interface MeasureCtx {
 	member_count?: number
 	online_count?: number
+	/** Personnes en vocal maintenant (lot L8), chargé seulement si la grille en a besoin */
+	voice_total?: number
 	thread_count?: number
 	post_count?: number
 	categories?: { slug: string; name: string; thread_count?: number }[]
@@ -54,6 +57,7 @@ const nonNeg = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v
 export function measureValue(item: MeasureItem, ctx: MeasureCtx, now: Date = new Date()): MeasureValue {
 	switch (item.measure) {
 		case 'online': return { n: nonNeg(ctx.online_count), shown: String(nonNeg(ctx.online_count)), href: '/members', defaultLabel: { key: 'common.online' } }
+		case 'voice': return { n: nonNeg(ctx.voice_total), shown: String(nonNeg(ctx.voice_total)), href: '/chat', defaultLabel: { key: 'hpe.m_voice_label' } }
 		case 'threads': return { n: nonNeg(ctx.thread_count), shown: String(nonNeg(ctx.thread_count)), href: '/forum', defaultLabel: { key: 'common.topics' } }
 		case 'posts': return { n: nonNeg(ctx.post_count), shown: String(nonNeg(ctx.post_count)), href: '/forum', defaultLabel: { key: 'home.stat_posts' } }
 		case 'category': {
