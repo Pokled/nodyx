@@ -1,6 +1,6 @@
 <script module lang="ts">
 	export type HeldItem = {
-		id: string; kind: 'chat' | 'post' | 'thread' | 'post_edit'; author_id: string; author_username: string; author_created_at: string
+		id: string; kind: 'chat' | 'post' | 'thread' | 'post_edit' | 'creation'; author_id: string; author_username: string; author_created_at: string
 		channel_id: string | null; thread_id: string | null; channel_name: string | null; thread_title: string | null
 		place_category_id: string | null; category_name: string | null
 		payload: { content: string; title?: string }; rule_name: string; also_matched: string[] | null; created_at: string
@@ -194,6 +194,7 @@
 	const placeShort = (x: HeldItem) =>
 		x.kind === 'chat' ? (x.channel_name ? `#${x.channel_name}` : tFn('og2.rp_place_chat'))
 		: x.kind === 'thread' ? [x.category_name, tFn('og2.rv_new_thread')].filter(Boolean).join(', ')
+		: x.kind === 'creation' ? [x.category_name, tFn('og2.rv_new_creation')].filter(Boolean).join(', ')
 		: [x.category_name, x.thread_title].filter(Boolean).join(', ') || tFn('og2.rp_place_forum')
 	/** Le chemin « Où », chaque étape cliquable quand elle mène quelque part. */
 	function path(x: HeldItem): { label: string; href: string | null }[] {
@@ -201,6 +202,7 @@
 		const p: { label: string; href: string | null }[] = [{ label: tFn('og2.rv_place_forum'), href: '/forum' }]
 		if (x.category_name) p.push({ label: x.category_name, href: x.place_category_id ? `/forum/${x.place_category_id}` : null })
 		if (x.kind === 'thread') p.push({ label: tFn('og2.rv_new_thread_titled', { title: x.payload.title ?? '' }), href: null })
+		else if (x.kind === 'creation') p.push({ label: tFn('og2.rv_new_creation_titled', { title: x.payload.title ?? '' }), href: null })
 		else if (x.thread_title) p.push({ label: tFn('og2.rv_thread_titled', { title: x.thread_title }), href: x.place_category_id && x.thread_id ? `/forum/${x.place_category_id}/${x.thread_id}` : null })
 		return p
 	}
@@ -297,7 +299,7 @@
 				</dl>
 
 				<div class="rv-conv-head">
-					<span class="rv-lbl">{h.kind === 'chat' ? tFn('og2.rv_conv_chat', { place: h.channel_name ? `#${h.channel_name}` : tFn('og2.rp_place_chat') }) : h.kind === 'thread' ? tFn('og2.rv_conv_new') : tFn('og2.rv_conv_forum')}</span>
+					<span class="rv-lbl">{h.kind === 'chat' ? tFn('og2.rv_conv_chat', { place: h.channel_name ? `#${h.channel_name}` : tFn('og2.rp_place_chat') }) : h.kind === 'thread' ? tFn('og2.rv_conv_new') : h.kind === 'creation' ? tFn('og2.rv_conv_creation') : tFn('og2.rv_conv_forum')}</span>
 					<span class="rv-legend">
 						<span><i class="rv-k-this"></i>{tFn('og2.rv_legend_this')}</span>
 						{#if lines.some((l) => l.mark === 'also')}<span><i class="rv-k-also"></i>{tFn('og2.rv_legend_also')}</span>{/if}
@@ -330,7 +332,7 @@
 										<details class="rv-current"><summary>{tFn('og2.rv_current_text')}</summary><p>{htmlToText(ctxOk.current)}</p></details>
 									{/if}
 									<div class="rv-decide">
-										<span class="rv-q">{tFn(h.kind === 'post_edit' ? 'og2.rv_question_edit' : 'og2.rv_question')}</span>
+										<span class="rv-q">{tFn(h.kind === 'post_edit' ? 'og2.rv_question_edit' : h.kind === 'creation' ? 'og2.rv_question_creation' : 'og2.rv_question')}</span>
 										<button type="button" class="rv-btn rv-btn-refuse" disabled={busy} onclick={() => decide('refuse')}>
 											<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>{tFn('og2.rp_refuse')}
 										</button>

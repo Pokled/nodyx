@@ -7997,5 +7997,10 @@
   "hpw.now.anat_guest_l": "Une personne sans compte",
   "hpw.now.anat_guest": "Une fenêtre l’invite à créer un compte ou à se connecter. La connexion la ramène dans le salon.",
   "hpw.now.anat_empty_l": "Personne",
-  "hpw.now.anat_empty": "Le bloc affiche « C’est calme en ce moment » et mène au chat."
+  "hpw.now.anat_empty": "Le bloc affiche « C’est calme en ce moment » et mène au chat.",
+  "og2.rv_kind_creation": "Nouvelle fiche dans les créations",
+  "og2.rv_new_creation": "nouvelle fiche",
+  "og2.rv_new_creation_titled": "fiche « {{title}} »",
+  "og2.rv_conv_creation": "La fiche, telle que le membre l’a remplie (liens compris)",
+  "og2.rv_question_creation": "Cette fiche peut-elle être publiée ?"
 }

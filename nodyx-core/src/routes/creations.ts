@@ -25,7 +25,12 @@ import { rateLimit } from '../middleware/rateLimit'
 import { requireModule } from '../middleware/requireModule'
 import { charterGate, charterRefusal } from '../services/charter'
 import { ConfigError, publicConfig, validateConfig } from '../services/creations/config'
-import { FicheError, STATUSES, validateDraft, type CreationStatus } from '../services/creations/fiche'
+import { FicheError, STATUSES, validateDraft, inputFromRow, type CreationStatus } from '../services/creations/fiche'
+import { moderationTexts, reviewHtml, publishCreation, afterPublish, releaseHeldCreation } from '../services/creations/publish'
+import { moderateText, blockedBody, heldBody } from '../services/octoguard/moderate'
+import { holdContent, holdRefusal } from '../services/octoguard/held'
+import { fileAutoReport } from '../services/octoguard/autoReport'
+import { isUserMuted } from '../services/octoguard/mutes'
 import * as Store from '../services/creations/store'
 import { logAction } from './admin'
 
@@ -64,6 +69,13 @@ export function parseCursor(v: unknown): { advanced_at: string; id: string } | n
   const at = v.slice(0, i), id = v.slice(i + 1)
   if (i < 1 || !UUID_RE.test(id) || !CURSOR_AT_RE.test(at) || !Number.isFinite(Date.parse(at))) return null
   return { advanced_at: at, id }
+}
+
+/** Sourdine globale (posée par l'équipe, sans salon précis) : corps du refus, sinon null. */
+async function globalMute(userId: string): Promise<{ error: string; code: string; expires_at: string | null } | null> {
+  const state = await isUserMuted(userId)
+  if (!state.muted || state.channel_id) return null
+  return { error: 'You are muted', code: 'MUTED', expires_at: state.expires_at ?? null }
 }
 
 async function isBanned(communityId: string, userId: string): Promise<boolean> {
@@ -152,10 +164,82 @@ export default async function creationsRoutes(app: FastifyInstance) {
     return updated ? reply.send({ creation: updated }) : notFound(reply)
   })
 
+  // Supprimer SA fiche, brouillon ou publiée (le sujet lié reste). Pas pendant une relecture.
   app.delete('/:id', { preHandler: [rateLimit, requireAuth, gate] }, async (request, reply) => {
     const { id } = request.params as { id: string }
     if (!UUID_RE.test(id)) return notFound(reply)
-    return (await Store.deleteDraft(q, id, request.user!.userId)) ? reply.send({ ok: true }) : notFound(reply)
+    const userId = request.user!.userId
+    const communityId = await getInstanceCommunityId()
+    if (!communityId) return noCommunity(reply)
+    const row = await Store.getOwned(q, communityId, id, userId)
+    if (!row) return notFound(reply)
+    if (row.state === 'held') return reply.code(409).send({ error: 'Under review', code: 'CREATION_UNDER_REVIEW' })
+    return (await Store.deleteOwn(q, id, userId)) ? reply.send({ ok: true }) : notFound(reply)
+  })
+
+  // ── Publier (lot C2a) ──────────────────────────────────────────────────────
+  // Ban, sourdine, charte, revérification contre les réglages actuels, OctoGuard ; puis la
+  // fiche et son sujet lié tout ou rien, ou la fiche part en relecture (file « À relire »).
+  app.post('/:id/publish', { preHandler: [rateLimit, requireAuth, gate] }, async (request, reply) => {
+    const { id } = request.params as { id: string }
+    if (!UUID_RE.test(id)) return notFound(reply)
+    const userId = request.user!.userId
+    const communityId = await getInstanceCommunityId()
+    if (!communityId) return noCommunity(reply)
+    if (await isBanned(communityId, userId)) return reply.code(403).send({ error: 'You are banned from this community', code: 'BANNED' })
+    const mute = await globalMute(userId)
+    if (mute) return reply.code(403).send(mute)
+
+    const row = await Store.getOwned(q, communityId, id, userId)
+    if (!row) return notFound(reply)
+    if (row.state === 'held') return reply.code(409).send({ error: 'Under review', code: 'CREATION_UNDER_REVIEW' })
+    if (row.state === 'published') return reply.code(409).send({ error: 'Already published', code: 'CREATION_ALREADY_PUBLISHED' })
+    if (row.state !== 'draft') return notFound(reply)
+
+    // L'admin doit avoir choisi où naissent les sujets liés, et la catégorie doit exister
+    const config = await Store.loadConfig(q)
+    const cat = config.thread_category
+      ? (await db.query(`SELECT id FROM categories WHERE id = $1 AND community_id = $2`, [config.thread_category, communityId])).rows[0]
+      : null
+    if (!cat) return reply.code(409).send({ error: 'Creations are not set up yet', code: 'CREATIONS_NOT_READY' })
+
+    let values
+    try { values = validateDraft(inputFromRow(row), config) } catch (e) { return ficheError(reply, e) }
+
+    const verdict = await moderateText(userId, 'forum', moderationTexts(values))
+    if (verdict.blocked) return reply.code(422).send(blockedBody(verdict))
+
+    if (verdict.hold) {
+      // Retenue : la fiche n'est visible de personne d'autre que son auteur, elle attend l'équipe
+      if (!(await Store.markHeld(q, id, userId))) return notFound(reply)
+      const held = await holdContent({
+        kind: 'creation', authorId: userId, categoryId: config.thread_category,
+        payload: { title: values.title, content: reviewHtml(values), creation_id: id }, rule: verdict.hold,
+      })
+      if (!held.ok) {
+        await releaseHeldCreation(id)
+        return reply.code(422).send(holdRefusal(held.code))
+      }
+      return reply.code(202).send(heldBody(held.row))
+    }
+
+    const done = await publishCreation(id, 'draft', config.thread_category)
+    if (!done) return reply.code(409).send({ error: 'Could not publish', code: 'CREATION_PUBLISH_FAILED' })
+    void afterPublish(done).catch(() => {})
+    if (verdict.report) void fileAutoReport({ targetType: 'thread', targetId: done.thread_id, ruleName: verdict.report.rule_name, excerpt: verdict.report.excerpt })
+    return reply.code(201).send({ creation: { slug: done.slug, thread_id: done.thread_id } })
+  })
+
+  // Changer l'état d'une fiche publiée (idée, en développement, démo, sorti)
+  app.post('/:id/status', { preHandler: [rateLimit, requireAuth, gate] }, async (request, reply) => {
+    const { id } = request.params as { id: string }
+    if (!UUID_RE.test(id)) return notFound(reply)
+    const status = (request.body as { status?: unknown } | null)?.status
+    if (typeof status !== 'string' || !(STATUSES as readonly string[]).includes(status)) {
+      return reply.code(400).send({ error: 'Invalid creation', code: 'CREATION_BAD_VALUE', field: 'status' })
+    }
+    const r = await Store.setStatus(q, id, request.user!.userId, status)
+    return r ? reply.send(r) : notFound(reply)
   })
 }
 

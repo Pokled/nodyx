@@ -90,15 +90,6 @@ export async function updateDraft(q: Query, id: string, authorId: string, v: Dra
   return (rows[0] as { id: string; slug: string } | undefined) ?? null
 }
 
-/** Supprime un brouillon de SON auteur. false : rien de tel. */
-export async function deleteDraft(q: Query, id: string, authorId: string): Promise<boolean> {
-  const { rows } = await q(
-    `DELETE FROM creations WHERE id = $1 AND author_id = $2 AND state = 'draft' RETURNING id`,
-    [id, authorId],
-  )
-  return rows.length > 0
-}
-
 /** Toutes les fiches d'un membre, la plus récemment touchée d'abord (100 au plus). */
 export async function listMine(q: Query, communityId: string, authorId: string): Promise<unknown[]> {
   const { rows } = await q(
@@ -120,6 +111,66 @@ export async function getBySlug(q: Query, communityId: string, slug: string): Pr
     [communityId, slug],
   )
   return (rows[0] as Record<string, unknown> | undefined) ?? null
+}
+
+/** Une fiche de SON auteur, par identifiant (toutes ses colonnes utiles), ou null. */
+export async function getOwned(q: Query, communityId: string, id: string, authorId: string): Promise<Record<string, unknown> | null> {
+  const { rows } = await q(
+    `SELECT ${FICHE_SELECT}
+       FROM creations c JOIN users u ON u.id = c.author_id
+      WHERE c.community_id = $1 AND c.id = $2 AND c.author_id = $3`,
+    [communityId, id, authorId],
+  )
+  return (rows[0] as Record<string, unknown> | undefined) ?? null
+}
+
+/** Passe un brouillon en « retenue » (OctoGuard). false : ce n'est plus un brouillon de cet auteur. */
+export async function markHeld(q: Query, id: string, authorId: string): Promise<boolean> {
+  const { rows } = await q(
+    `UPDATE creations SET state = 'held', updated_at = NOW()
+      WHERE id = $1 AND author_id = $2 AND state = 'draft' RETURNING id`,
+    [id, authorId],
+  )
+  return rows.length > 0
+}
+
+/** Ordre des états : une fiche « avance » quand elle franchit une étape (idée → … → sorti). */
+export const STATUS_RANK: Record<string, number> = { idea: 0, dev: 1, demo: 2, released: 3 }
+/** Au plus une remontée dans la vitrine par 24 h, même en franchissant plusieurs étapes. */
+export const ADVANCE_COOLDOWN_HOURS = 24
+
+/**
+ * Change l'état d'une fiche PUBLIÉE de son auteur. La date d'avancée (tri de la vitrine) ne
+ * remonte que si l'état AVANCE et qu'elle n'a pas déjà remonté dans les 24 h : alterner
+ * « démo » et « en développement » ne garde pas une fiche en tête. null : pas une fiche
+ * publiée de cet auteur.
+ */
+export async function setStatus(q: Query, id: string, authorId: string, status: string): Promise<{ status: string; advanced: boolean } | null> {
+  const { rows } = await q(
+    `WITH old AS (SELECT status, advanced_at FROM creations WHERE id = $1 AND author_id = $2 AND state = 'published' FOR UPDATE)
+     UPDATE creations c
+        SET status = $3,
+            updated_at = NOW(),
+            advanced_at = CASE
+              WHEN $4::int > (CASE old.status WHEN 'idea' THEN 0 WHEN 'dev' THEN 1 WHEN 'demo' THEN 2 ELSE 3 END)
+               AND old.advanced_at < NOW() - ($5 || ' hours')::interval
+              THEN NOW() ELSE c.advanced_at END
+       FROM old
+      WHERE c.id = $1
+      RETURNING c.status, (c.advanced_at <> old.advanced_at) AS advanced`,
+    [id, authorId, status, STATUS_RANK[status], String(ADVANCE_COOLDOWN_HOURS)],
+  )
+  const r = rows[0] as { status: string; advanced: boolean } | undefined
+  return r ? { status: r.status, advanced: r.advanced === true } : null
+}
+
+/** Supprime une fiche de SON auteur, brouillon ou publiée (le sujet lié reste). Pas une fiche en relecture ni retirée. */
+export async function deleteOwn(q: Query, id: string, authorId: string): Promise<boolean> {
+  const { rows } = await q(
+    `DELETE FROM creations WHERE id = $1 AND author_id = $2 AND state IN ('draft', 'published') RETURNING id`,
+    [id, authorId],
+  )
+  return rows.length > 0
 }
 
 // ── La liste publique ─────────────────────────────────────────────────────────
