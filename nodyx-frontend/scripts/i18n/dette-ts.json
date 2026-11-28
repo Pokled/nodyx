@@ -9,7 +9,6 @@
   "lib/components/homepage/plugins/join-card.ts": 5,
   "lib/components/homepage/plugins/recent-threads.ts": 6,
   "lib/components/homepage/plugins/social-links-bar.ts": 1,
-  "lib/components/homepage/plugins/stats-bar.ts": 3,
   "lib/components/homepage/plugins/twitch-stream.ts": 24,
   "lib/components/homepage/widgetSchemas.ts": 19,
   "lib/customEmojis.ts": 1,

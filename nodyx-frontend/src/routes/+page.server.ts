@@ -1,5 +1,6 @@
 import type { PageServerLoad } from './$types';
 import { apiFetch } from '$lib/api';
+import { layoutUsesTags, measureExtras } from '$lib/homepage/measures';
 
 export const load: PageServerLoad = async ({ fetch, parent }) => {
 	const { modules, ssrLocale } = await parent()
@@ -31,6 +32,13 @@ export const load: PageServerLoad = async ({ fetch, parent }) => {
 		gridRes?.ok         ? gridRes.json()          : { layout: null, theme: {} },
 		extensionsRes?.ok   ? extensionsRes.json()    : { extensions: [] },
 	]);
+
+	// Chiffres (lot L4) : les tags ne sont chargés que si un chiffre de la grille publiée en
+	// compte ; catégories et événements sont déjà là.
+	const tagsJson: { tags?: unknown } = layoutUsesTags(gridJson.layout)
+		? await apiFetch(fetch, '/instance/tags').then(r => (r.ok ? r.json() : {})).catch(() => ({}))
+		: {}
+	const extras = measureExtras({ categories: catJson.categories, tags: tagsJson.tags, events: eventsJson?.events })
 
 	// Resolve hero-banner dynamic variant server-side (live > event > night > default)
 	// and inject into the hero-banner widget config so the component gets it pre-resolved
@@ -90,6 +98,8 @@ export const load: PageServerLoad = async ({ fetch, parent }) => {
 			logo_url:     infoJson.logo_url      ?? null,
 			banner_url:   infoJson.banner_url    ?? null,
 			version:      infoJson.version       ?? null,
+			// Ce que le bloc Chiffres lit (lot L4)
+			...extras,
 		},
 		categories:    catJson.categories      ?? [],
 		threads:       threadsJson.threads      ?? [],

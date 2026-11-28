@@ -1,5 +1,6 @@
 import type { PageServerLoad } from './$types';
 import { apiFetch } from '$lib/api';
+import { measureExtras } from '$lib/homepage/measures';
 
 // Le nouvel éditeur de page d'accueil (lot L1a, SPECS/NODYX_EDITEUR_ACCUEIL_CDC.md §3).
 // Mêmes données que l'ancien builder (brouillon, version publiée, thème de la grille,
@@ -9,13 +10,16 @@ export const load: PageServerLoad = async ({ fetch, parent }) => {
 	const { token, ssrLocale } = await parent();
 	const auth = { headers: { Authorization: `Bearer ${token}` } };
 
-	const [gridRes, widgetsRes, extensionsRes, infoRes, catRes] = await Promise.all([
+	const [gridRes, widgetsRes, extensionsRes, infoRes, catRes, tagsRes, eventsRes] = await Promise.all([
 		apiFetch(fetch, '/admin/homepage/grid', auth),
 		apiFetch(fetch, '/widget-store-public').catch(() => null),
 		apiFetch(fetch, `/extensions/public?locale=${encodeURIComponent(ssrLocale ?? '')}`).catch(() => null),
 		apiFetch(fetch, '/instance/info').catch(() => null),
 		// Les catégories, pour choisir un lien ou une catégorie avec son nombre de sujets (lot L1c)
 		apiFetch(fetch, '/instance/categories').catch(() => null),
+		// Chiffres (lot L4) : tags et prochain événement, pour « Aujourd'hui : … » dans les réglages
+		apiFetch(fetch, '/instance/tags').catch(() => null),
+		apiFetch(fetch, '/instance/events-public?limit=4').catch(() => null),
 	]);
 
 	const grid = gridRes.ok ? await gridRes.json() : { draft: null, published: null, theme: {} };
@@ -23,6 +27,8 @@ export const load: PageServerLoad = async ({ fetch, parent }) => {
 	const extensionsJson = extensionsRes?.ok ? await extensionsRes.json() : { extensions: [] };
 	const info = infoRes?.ok ? await infoRes.json() : {};
 	const catJson = catRes?.ok ? await catRes.json() : { categories: [] };
+	const tagsJson = tagsRes?.ok ? await tagsRes.json() : { tags: [] };
+	const eventsJson = eventsRes?.ok ? await eventsRes.json() : { events: [] };
 	const categories = (catJson.categories ?? []).map((c: { slug: string; name: string; thread_count?: number; depth?: number }) => ({
 		slug: c.slug, name: c.name, thread_count: c.thread_count ?? 0, depth: c.depth ?? 0,
 	}));
@@ -47,6 +53,7 @@ export const load: PageServerLoad = async ({ fetch, parent }) => {
 			post_count:   info.post_count   ?? 0,
 			logo_url:     info.logo_url     ?? null,
 			banner_url:   info.banner_url   ?? null,
+			...measureExtras({ categories: catJson.categories, tags: tagsJson.tags, events: eventsJson.events }),
 		},
 	};
 };

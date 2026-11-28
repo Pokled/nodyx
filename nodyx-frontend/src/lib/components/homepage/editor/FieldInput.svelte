@@ -8,6 +8,7 @@
 	import { ChevronRight, ChevronDown, ArrowUp, ArrowDown, Trash2, Plus, ImagePlus, X } from 'lucide-svelte'
 	import type { FieldSchema } from '../plugins/_types'
 	import { listAdd, listRemove, listMove, listItemLabel, linkChoices, isListedLink, checkLink, defaultsFor, visibleFields, type CategoryRef } from '$lib/homepage/fields'
+	import { MEASURES, measureValue, type MeasureCtx } from '$lib/homepage/measures'
 
 	interface Props {
 		field: FieldSchema
@@ -22,8 +23,12 @@
 		uid: string
 		/** Liste : l'élément à ouvrir (clic sur cet élément dans la page, R6) ; `n` change à chaque demande */
 		focus?: { index: number; n: number } | null
+		/** Ce que la page a chargé (compteurs, tags, prochain événement) : la valeur du jour (R10) */
+		ctx?: MeasureCtx
+		/** L'élément de liste qui contient ce champ (un chiffre : sa catégorie, son tag) */
+		item?: Record<string, unknown>
 	}
-	let { field, value, onchange, t, tr, categories, token, uid, focus = null }: Props = $props()
+	let { field, value, onchange, t, tr, categories, token, uid, focus = null, ctx = {}, item = {} }: Props = $props()
 
 	const id = $derived(`f-${uid}`)
 	const str = $derived(typeof value === 'string' ? value : '')
@@ -57,6 +62,11 @@
 	function setItem(i: number, key: string, v: unknown, merge = false) {
 		onchange(items.map((it, k) => (k === i ? { ...it, [key]: v } : it)), merge)
 	}
+	/** Un élément sans nom : celui de ce qu'il compte (un chiffre), sinon « Élément n ». */
+	function itemFallback(it: Record<string, unknown>): string | null {
+		const m = typeof it?.measure === 'string' ? MEASURES.find(x => x.id === it.measure) : undefined
+		return m ? t(m.nameKey) : null
+	}
 	function addItem() {
 		const fresh = field.newItem ?? defaultsFor(field.fields ?? [])
 		const next = listAdd(items, fresh, field.maxItems)
@@ -87,7 +97,7 @@
 					<div class="fi-item-head">
 						<button type="button" class="fi-item-toggle" aria-expanded={open === i} onclick={() => (open = open === i ? null : i)}>
 							{#if open === i}<ChevronDown size={15} />{:else}<ChevronRight size={15} />{/if}
-							<span>{listItemLabel(item, field, i, n => t('hpe.list_item', { n: String(n) }))}</span>
+							<span>{listItemLabel(item, field, i, n => itemFallback(item) ?? t('hpe.list_item', { n: String(n) }))}</span>
 						</button>
 						<span class="fi-item-tools">
 							<button type="button" disabled={i === 0} onclick={() => { onchange(listMove(items, i, i - 1)); if (open === i) open = i - 1 }} aria-label={t('hpe.up')} title={t('hpe.up')}><ArrowUp size={14} /></button>
@@ -98,7 +108,7 @@
 					{#if open === i}
 						<div class="fi-item-body">
 							{#each visibleFields(field.fields ?? [], item) as sub (sub.key)}
-								<FieldInput field={sub} value={item[sub.key]} onchange={(v, m) => setItem(i, sub.key, v, m)} {t} {tr} {categories} {token} uid={`${uid}-${i}-${sub.key}`} />
+								<FieldInput field={sub} value={item[sub.key]} onchange={(v, m) => setItem(i, sub.key, v, m)} {t} {tr} {categories} {token} {ctx} {item} uid={`${uid}-${i}-${sub.key}`} />
 							{/each}
 							<!-- R2 : le bouton Terminé reste visible dans chaque élément ouvert -->
 							<button type="button" class="fi-done" onclick={() => (open = null)}>{t('hpe.done')}</button>
@@ -144,6 +154,18 @@
 			<input {id} type="range" min={field.min ?? 0} max={field.max ?? 100} step={field.step ?? 1} value={(value as number) ?? field.min ?? 0} oninput={e => onchange(Number((e.currentTarget as HTMLInputElement).value), true)} />
 		{:else if field.type === 'color'}
 			<input {id} type="color" value={str || (field.default as string) || '#1f56c9'} oninput={e => onchange((e.currentTarget as HTMLInputElement).value, true)} />
+		{:else if field.type === 'measure'}
+			{@const m = MEASURES.find(x => x.id === (str || field.default)) ?? MEASURES[0]}
+			{@const today = measureValue({ ...item, measure: m.id }, ctx)}
+			<select {id} value={m.id} onchange={e => onchange((e.currentTarget as HTMLSelectElement).value)}>
+				{#each MEASURES as x (x.id)}<option value={x.id}>{t(x.nameKey)}</option>{/each}
+			</select>
+			<span class="fi-calc">{t('hpe.m_today', { n: today.shown })} {t(m.clickKey)}.</span>
+		{:else if field.type === 'tag'}
+			<select {id} value={str} onchange={e => onchange((e.currentTarget as HTMLSelectElement).value)}>
+				<option value="">{t('hpe.tag_pick')}</option>
+				{#each ctx.tags ?? [] as tg (tg.slug)}<option value={tg.slug}>{tg.name} ({t('hpe.topics_n', { n: String(tg.thread_count ?? 0) })})</option>{/each}
+			</select>
 		{:else if field.type === 'category'}
 			<select {id} value={str} onchange={e => onchange((e.currentTarget as HTMLSelectElement).value)}>
 				<option value="">{t('hpe.category_pick')}</option>
@@ -191,6 +213,7 @@
 	.fi-count { font-size: 12px; color: var(--nx-text-muted); font-variant-numeric: tabular-nums; }
 	.fi-help { font-size: 12px; color: var(--nx-text-muted); line-height: 1.4; }
 	.fi-bad { font-size: 12px; color: var(--nx-bad); }
+	.fi-calc { font-size: 12.5px; color: var(--nx-text-muted); line-height: 1.45; padding: 6px 8px; border-radius: var(--nx-r-etiquette, 4px); background: var(--nx-bg); }
 	.fi-mt { margin-top: 6px; }
 	.fi :is(input[type=text], input[type=number], textarea, select) {
 		width: 100%; padding: 8px 10px; border: 1px solid var(--nx-border); border-radius: var(--nx-r-controle, 6px);
