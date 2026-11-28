@@ -17,6 +17,7 @@ import twitchStream       from './twitch-stream'
 import vitrine            from './vitrine'
 import metiers            from './metiers'
 import etapes             from './etapes'
+import agenda             from './agenda'
 
 export const PLUGIN_REGISTRY: Record<string, WidgetPlugin> = {
 	[heroBanner.id]:         heroBanner,
@@ -32,6 +33,7 @@ export const PLUGIN_REGISTRY: Record<string, WidgetPlugin> = {
 	[vitrine.id]:            vitrine,
 	[metiers.id]:            metiers,
 	[etapes.id]:             etapes,
+	[agenda.id]:             agenda,
 }
 
 // Liste ordonnée pour le catalogue admin (phases croissantes, puis alphabétique)

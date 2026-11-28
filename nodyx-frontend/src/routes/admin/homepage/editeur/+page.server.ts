@@ -1,6 +1,7 @@
 import type { PageServerLoad } from './$types';
 import { apiFetch } from '$lib/api';
 import { measureExtras } from '$lib/homepage/measures';
+import { upcomingEvents } from '$lib/homepage/agenda';
 
 // Le nouvel éditeur de page d'accueil (lot L1a, SPECS/NODYX_EDITEUR_ACCUEIL_CDC.md §3).
 // Mêmes données que l'ancien builder (brouillon, version publiée, thème de la grille,
@@ -19,7 +20,7 @@ export const load: PageServerLoad = async ({ fetch, parent }) => {
 		apiFetch(fetch, '/instance/categories').catch(() => null),
 		// Chiffres (lot L4) : tags et prochain événement, pour « Aujourd'hui : … » dans les réglages
 		apiFetch(fetch, '/instance/tags').catch(() => null),
-		apiFetch(fetch, '/instance/events-public?limit=4').catch(() => null),
+		apiFetch(fetch, '/instance/events-public?limit=6').catch(() => null),
 	]);
 
 	const grid = gridRes.ok ? await gridRes.json() : { draft: null, published: null, theme: {} };
@@ -54,6 +55,7 @@ export const load: PageServerLoad = async ({ fetch, parent }) => {
 			logo_url:     info.logo_url     ?? null,
 			banner_url:   info.banner_url   ?? null,
 			...measureExtras({ categories: catJson.categories, tags: tagsJson.tags, events: eventsJson.events }),
+			events: upcomingEvents(eventsJson.events),
 		},
 	};
 };
