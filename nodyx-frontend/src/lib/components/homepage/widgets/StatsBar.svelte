@@ -2,6 +2,7 @@
 	import { onMount, onDestroy, untrack } from 'svelte';
 	import { t } from '$lib/i18n';
 	import { browser } from '$app/env';
+	import { measureValue, type MeasureCtx, type MeasureItem } from '$lib/homepage/measures';
 	const tFn = $derived($t);
 
 	interface Props {
@@ -12,6 +13,16 @@
 	}
 
 	let { config, instance }: Props = $props();
+
+	// Chiffres choisis par l'admin (lot L4, maquette « Chiffres ») : une config écrite par le
+	// nouvel éditeur a une liste `items`. Sans elle, la barre garde son rendu d'avant (instances
+	// qui ne l'ont pas modifiée).
+	const chosen = $derived(Array.isArray(config.items) ? (config.items as MeasureItem[]).slice(0, 5) : null);
+	const shown = $derived(chosen
+		? chosen.map(it => ({ it, v: measureValue(it, instance as MeasureCtx) })).filter(x => x.v.n > 0)
+		: []);
+	const labelOf = (it: MeasureItem, v: ReturnType<typeof measureValue>) =>
+		it.label?.trim() || (v.defaultLabel.key ? tFn(v.defaultLabel.key, v.defaultLabel.vars) : v.defaultLabel.text ?? '');
 
 	const statTypes    = $derived((config.stats as string[]) ?? ['members', 'online', 'threads', 'posts']);
 	const animated     = $derived((config.animated_count as boolean) ?? true);
@@ -101,6 +112,19 @@
 	);
 </script>
 
+{#if chosen}
+	<!-- Chacun ouvre la bonne page ; un chiffre à zéro ne s'affiche pas -->
+	{#if shown.length}
+		<div class="ch">
+			{#each shown as { it, v }, i (i)}
+				<a class="ch-cell" href={v.href}>
+					<b>{v.shown}</b>
+					<span>{labelOf(it, v)}</span>
+				</a>
+			{/each}
+		</div>
+	{/if}
+{:else}
 <div class="sb flex flex-wrap items-stretch gap-0.5">
 	{#each visibleStats as stat (stat.key)}
 		<div class="sb-cell flex flex-col items-center justify-center px-6 py-2 gap-0.5"
@@ -125,6 +149,7 @@
 		</div>
 	{/each}
 </div>
+{/if}
 
 <style>
 	@keyframes sglow {
@@ -150,4 +175,13 @@
 	:global(.gr-design) .sb-value { color: var(--nt) !important; font-size: 1.75rem; font-weight: 700; line-height: 1.15; animation: none; }
 	:global(.gr-design) .sb-dot { background: var(--nx-ok) !important; animation: none; }
 	:global(.gr-design) .sb-label { font-size: .875rem; text-transform: none; letter-spacing: 0; font-weight: 400; }
+
+	/* Chiffres choisis (maquette) : des cases égales, le chiffre en couleur d'action, la phrase
+	   en dessous ; chaque case est un lien. */
+	.ch { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--nborder); border: var(--nbw, 1px) solid var(--nborder); }
+	.ch-cell { display: grid; gap: 2px; padding: 16px 18px; background: var(--nc); text-decoration: none; transition: background-color .15s; }
+	.ch-cell:hover { background: var(--nx-header-accent-soft, var(--nc)); }
+	.ch-cell:focus-visible { outline: 2px solid var(--np); outline-offset: -2px; }
+	.ch-cell b { font-size: 28px; line-height: 1; font-weight: 700; color: var(--np); font-variant-numeric: tabular-nums; }
+	.ch-cell span { color: var(--ntm); }
 </style>

@@ -426,7 +426,7 @@
 					<section class="ed-sec">
 						<h3>{tFn('hpe.content')}</h3>
 						{#each fields as f (`${selected.id}:${f.key}`)}
-							<FieldInput field={f} value={shownConfig[f.key]} onchange={(v, m) => setField(f.key, v, m)} t={tFn} {tr} categories={data.categories} token={token()} uid={`${selected.id}-${f.key}`} focus={focusItem?.key === f.key ? focusItem : null} />
+							<FieldInput field={f} value={shownConfig[f.key]} onchange={(v, m) => setField(f.key, v, m)} t={tFn} {tr} categories={data.categories} token={token()} ctx={data.instance} uid={`${selected.id}-${f.key}`} focus={focusItem?.key === f.key ? focusItem : null} />
 						{:else}
 							<p class="ed-p">{tFn('hpe.no_settings')}</p>
 						{/each}
@@ -469,7 +469,7 @@
 							<summary><ChevronRight size={15} />{tFn('hpe.more_settings')}</summary>
 							<div>
 								{#each advanced as f (`${selected.id}:adv:${f.key}`)}
-									<FieldInput field={f} value={shownConfig[f.key]} onchange={(v, m) => setField(f.key, v, m)} t={tFn} {tr} categories={data.categories} token={token()} uid={`${selected.id}-adv-${f.key}`} />
+									<FieldInput field={f} value={shownConfig[f.key]} onchange={(v, m) => setField(f.key, v, m)} t={tFn} {tr} categories={data.categories} token={token()} ctx={data.instance} uid={`${selected.id}-adv-${f.key}`} />
 								{/each}
 							</div>
 						</details>
