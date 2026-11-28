@@ -144,3 +144,18 @@ export function resetEmailStrings(locale: ServerLocale): ResetEmailStrings {
 export function pushStrings(locale: ServerLocale): PushStrings {
   return PUSH[locale]
 }
+
+// Le premier message du sujet lié à une fiche création (lot C2a) : écrit UNE fois en base,
+// dans la langue de l'instance (c'est un contenu de la communauté, pas une notification).
+interface CreationThreadStrings {
+  seeFiche: string
+}
+
+const CREATION_THREAD: Record<ServerLocale, CreationThreadStrings> = {
+  fr: { seeFiche: 'Voir la fiche complète' },
+  en: { seeFiche: 'See the full page' },
+}
+
+export function creationThreadStrings(locale: ServerLocale): CreationThreadStrings {
+  return CREATION_THREAD[locale]
+}

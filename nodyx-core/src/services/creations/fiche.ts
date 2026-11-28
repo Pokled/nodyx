@@ -190,3 +190,17 @@ export function validateDraft(raw: unknown, config: CreationsConfig): DraftValue
     links, needs, need_other, terms: terms as DraftValues['terms'], extra,
   }
 }
+
+/**
+ * Une fiche enregistrée, remise sous la forme d'une saisie : pour la revérifier contre les
+ * réglages ACTUELS au moment de publier (un type éteint, un besoin retiré depuis le brouillon).
+ */
+export function inputFromRow(row: Record<string, unknown>): Record<string, unknown> {
+  const extra: Record<string, string[]> = {}
+  for (const [k, v] of Object.entries(obj(row.extra))) {
+    const values = obj(v).values
+    if (Array.isArray(values)) extra[k] = values.filter((x): x is string => typeof x === 'string')
+  }
+  const pick = ['type_key', 'title', 'pitch', 'status', 'tool', 'studio', 'cover_url', 'screenshots', 'video_url', 'try_url', 'steam_url', 'channel_url', 'links', 'needs', 'need_other', 'terms']
+  return { ...Object.fromEntries(pick.map(k => [k, row[k]])), extra }
+}

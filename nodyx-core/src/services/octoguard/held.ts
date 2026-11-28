@@ -34,13 +34,15 @@ export const HELD_MAX_PENDING_PER_AUTHOR = 5
 /** Le texte d'un contenu refusé ou expiré n'est pas gardé : effacé 30 jours après la décision. */
 export const HELD_RETENTION_DAYS = 30
 
-export type HeldKind = 'chat' | 'post' | 'thread' | 'post_edit'
+/** creation : une fiche du module Créations (lot C2a). La fiche existe déjà, en état « held » ; payload.creation_id la désigne. */
+export type HeldKind = 'chat' | 'post' | 'thread' | 'post_edit' | 'creation'
 
 export interface HeldPayload {
   content:      string
   title?:       string
   reply_to_id?: string | null
   tag_ids?:     string[]
+  creation_id?: string
 }
 
 export interface HoldInput {
@@ -260,12 +262,29 @@ async function publish(h: HeldRow): Promise<string | null> {
     announceThread(thread.id)
     return thread.id
   }
+  if (h.kind === 'creation' && p.creation_id && h.category_id) {
+    // La fiche et son sujet lié, tout ou rien (services/creations/publish.ts) ; null = rien écrit
+    const { publishCreation, afterPublish } = await import('../creations/publish')
+    const done = await publishCreation(p.creation_id, 'held', h.category_id)
+    if (!done) return null
+    await sideEffect('creation', () => afterPublish(done))
+    return done.thread_id
+  }
   if (h.kind === 'post_edit' && h.post_id) {
     const post = await PostModel.updateContent(h.post_id, p.content, h.author_id)
     await sideEffect('cache', async () => { await redis.incr('threads:cache:ver') })
     return post?.id ?? null
   }
   return null
+}
+
+/** Une fiche refusée ou expirée redevient un brouillon : rien n'est perdu pour son auteur. Ne lève jamais. */
+async function creationBackToDraft(h: HeldRow): Promise<void> {
+  if (h.kind !== 'creation' || !h.payload.creation_id) return
+  try {
+    const { releaseHeldCreation } = await import('../creations/publish')
+    await releaseHeldCreation(h.payload.creation_id)
+  } catch (err) { console.warn('[octoguard:held] creation back to draft failed:', err) }
 }
 
 function tellAuthor(h: HeldRow, outcome: 'approved' | 'refused' | 'expired', publishedId: string | null) {
@@ -275,7 +294,7 @@ function tellAuthor(h: HeldRow, outcome: 'approved' | 'refused' | 'expired', pub
   void NotificationModel.create({
     user_id:   h.author_id,
     type:      outcome === 'approved' ? 'held_approved' : 'held_refused',
-    thread_id: h.kind === 'thread' && outcome === 'approved' ? publishedId : h.thread_id,
+    thread_id: (h.kind === 'thread' || h.kind === 'creation') && outcome === 'approved' ? publishedId : h.thread_id,
     meta:      { kind: h.kind, excerpt: h.payload.content.slice(0, 2000).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120), expired: outcome === 'expired' },
   }).then(async () => {
     const count = await NotificationModel.getUnreadCount(h.author_id).catch(() => 0)
@@ -316,6 +335,7 @@ export async function approveHeld(id: string, actor: { id: string; username: str
 export async function refuseHeld(id: string, actor: { id: string; username: string }): Promise<DecideResult> {
   const h = await claim(id, 'refused', actor.id)
   if (!h) return { ok: false, code: 'ALREADY_DECIDED' }
+  await creationBackToDraft(h)
   logOctoGuardAction({
     action: 'octoguard.held_refused', actor_id: actor.id,
     target_type: 'user', target_id: h.author_id, target_label: h.excerpt,
@@ -345,6 +365,7 @@ export async function expireHeld(): Promise<number> {
     [String(HELD_EXPIRY_HOURS)]
   )
   for (const h of rows) {
+    await creationBackToDraft(h)
     logOctoGuardAction({
       action: 'octoguard.held_expired', target_type: 'user', target_id: h.author_id, target_label: h.excerpt,
       metadata: { event_id: randomUUID(), actor: 'octoguard:auto', held_id: h.id, kind: h.kind, rule_name: h.rule_name },

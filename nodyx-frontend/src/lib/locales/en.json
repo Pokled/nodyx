@@ -7997,5 +7997,10 @@
   "hpw.now.anat_guest_l": "Someone without an account",
   "hpw.now.anat_guest": "A window invites them to create an account or sign in. Signing in brings them back to the room.",
   "hpw.now.anat_empty_l": "Nobody around",
-  "hpw.now.anat_empty": "The block shows “It’s quiet right now” and leads to the chat."
+  "hpw.now.anat_empty": "The block shows “It’s quiet right now” and leads to the chat.",
+  "og2.rv_kind_creation": "New page in the creations",
+  "og2.rv_new_creation": "new page",
+  "og2.rv_new_creation_titled": "page “{{title}}”",
+  "og2.rv_conv_creation": "The page, as the member filled it in (links included)",
+  "og2.rv_question_creation": "Can this page be published?"
 }

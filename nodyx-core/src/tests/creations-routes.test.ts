@@ -7,7 +7,10 @@ import { POLYGONE } from './helpers/creationsFixture'
 // ferme tout côté membres, la charte et le bannissement sont vérifiés, la limite par membre
 // tient, les réglages ne passent que validés et seulement par un admin.
 
-const { charterMock, moduleOn } = vi.hoisted(() => ({ charterMock: vi.fn(), moduleOn: { v: true } }))
+const { charterMock, moduleOn, og } = vi.hoisted(() => ({
+  charterMock: vi.fn(), moduleOn: { v: true },
+  og: { moderate: vi.fn(), hold: vi.fn(), publish: vi.fn(), after: vi.fn(), release: vi.fn(), report: vi.fn(), muted: vi.fn() },
+}))
 vi.mock('../config/database', () => ({
   db: { query: vi.fn() },
   redis: { get: vi.fn().mockResolvedValue(null), setex: vi.fn(), exists: vi.fn().mockResolvedValue(0), incr: vi.fn().mockResolvedValue(1), expire: vi.fn().mockResolvedValue(1), del: vi.fn(), set: vi.fn(), smembers: vi.fn().mockResolvedValue([]) },
@@ -41,6 +44,21 @@ vi.mock('../services/charter', () => ({
   charterRefusal: { error: 'Sign the community charter first', code: 'CHARTER_UNSIGNED', i18n_key: 'charter.unsigned' },
 }))
 vi.mock('../routes/admin', () => ({ logAction: vi.fn().mockResolvedValue(undefined) }))
+vi.mock('../services/octoguard/moderate', () => ({
+  moderateText: og.moderate,
+  blockedBody: (v: { reason: string; i18n_key: string }) => ({ error: v.reason, code: 'OCTOGUARD_BLOCKED', i18n_key: v.i18n_key }),
+  heldBody: (h: { id: string }) => ({ held: true, held_id: h.id, code: 'OCTOGUARD_HELD', i18n_key: 'octoguard.held' }),
+}))
+vi.mock('../services/octoguard/held', () => ({
+  holdContent: og.hold,
+  holdRefusal: (code: string) => ({ error: 'x', code: code === 'HELD_LIMIT' ? 'OCTOGUARD_HELD_LIMIT' : 'OCTOGUARD_BLOCKED' }),
+}))
+vi.mock('../services/creations/publish', async (orig) => ({
+  ...(await orig() as object),
+  publishCreation: og.publish, afterPublish: og.after, releaseHeldCreation: og.release,
+}))
+vi.mock('../services/octoguard/autoReport', () => ({ fileAutoReport: og.report }))
+vi.mock('../services/octoguard/mutes', () => ({ isUserMuted: og.muted }))
 
 import { db } from '../config/database'
 import creationsRoutes, { creationsAdminRoutes, parseCursor, ficheView } from '../routes/creations'
@@ -68,8 +86,11 @@ function fakeDb() {
     if (s.includes('FROM community_bans')) return { rows: banned ? [{ '?column?': 1 }] : [] }
     if (s.includes('COUNT(*)::int AS n FROM creations')) return { rows: [{ n: owned }] }
     if (s.startsWith('INSERT INTO creations')) return { rows: [] }
+    if (s.startsWith("UPDATE creations SET state = 'held'")) { if (fiche && fiche.author_id === params[1] && fiche.state === 'draft') { fiche.state = 'held'; return { rows: [{ id: ID }] } } return { rows: [] } }
     if (s.startsWith('UPDATE creations')) return { rows: fiche && fiche.author_id === params[1] && fiche.state === 'draft' ? [{ id: ID, slug: fiche.slug }] : [] }
-    if (s.startsWith('DELETE FROM creations')) return { rows: fiche && fiche.author_id === params[1] && fiche.state === 'draft' ? [{ id: ID }] : [] }
+    if (s.startsWith('DELETE FROM creations')) return { rows: fiche && fiche.author_id === params[1] && ['draft', 'published'].includes(fiche.state as string) ? [{ id: ID }] : [] }
+    if (s.includes('c.id = $2 AND c.author_id = $3')) return { rows: fiche && fiche.author_id === params[2] ? [fiche] : [] }
+    if (s.startsWith('WITH old AS')) return { rows: fiche && fiche.author_id === params[1] && fiche.state === 'published' ? [{ status: params[2], advanced: true }] : [] }
     if (s.includes('c.slug = $2')) return { rows: fiche && fiche.slug === params[1] ? [fiche] : [] }
     if (s.includes("c.state = 'published'")) return { rows: [] }
     if (s.includes('c.author_id = $2')) return { rows: fiche ? [fiche] : [] }
@@ -80,6 +101,12 @@ function fakeDb() {
 let app: Awaited<ReturnType<typeof buildApp>>
 beforeEach(async () => {
   calls = []; fiche = ROW(); banned = false; owned = 0; moduleOn.v = true
+  for (const m of Object.values(og)) m.mockReset()
+  og.moderate.mockResolvedValue({ blocked: false })
+  og.hold.mockResolvedValue({ ok: true, row: { id: 'held-1' } })
+  og.publish.mockResolvedValue({ thread_id: 'th-1', slug: 'cartouche-22222222', title: 'Cartouche', author_id: 'lea' })
+  og.after.mockResolvedValue(undefined); og.release.mockResolvedValue(undefined); og.report.mockResolvedValue(undefined)
+  og.muted.mockResolvedValue({ muted: false })
   configValue = JSON.stringify(POLYGONE)
   charterMock.mockReset(); charterMock.mockResolvedValue({ allow: true })
   fakeDb()
@@ -265,5 +292,130 @@ describe('outils', () => {
   })
   it('ficheView : jamais l’identifiant de compte', () => {
     expect(ficheView(ROW(), true).author_id).toBeUndefined()
+  })
+})
+
+describe('publier (lot C2a)', () => {
+  const pub = (who = 'lea') => app.inject({ method: 'POST', url: `/api/v1/creations/${ID}/publish`, headers: as(who) })
+
+  it('publiée : 201, la fiche et son sujet par la fonction tout-ou-rien, depuis le brouillon, dans la catégorie réglée', async () => {
+    const r = await pub()
+    expect(r.statusCode).toBe(201)
+    expect(r.json()).toEqual({ creation: { slug: 'cartouche-22222222', thread_id: 'th-1' } })
+    expect(og.publish).toHaveBeenCalledWith(ID, 'draft', POLYGONE.thread_category)
+    expect(og.hold).not.toHaveBeenCalled()
+  })
+
+  it('OctoGuard relit tout, y compris les adresses des liens (règle « liens des comptes tout neufs »)', async () => {
+    fiche = ROW({ pitch: 'Un RPG', links: [{ name: 'GOG', url: 'https://www.gog.com/game/c' }], try_url: 'https://lea.itch.io/c', extra: {}, needs: [], screenshots: [] })
+    await pub()
+    const [userId, surface, texts] = og.moderate.mock.calls[0]
+    expect(userId).toBe('lea')
+    expect(surface).toBe('forum')
+    expect(texts).toEqual(expect.arrayContaining(['Cartouche', 'Un RPG', 'GOG', 'https://www.gog.com/game/c', 'https://lea.itch.io/c']))
+  })
+
+  it('bloquée par OctoGuard : 422, rien publié, la fiche reste un brouillon', async () => {
+    og.moderate.mockResolvedValue({ blocked: true, reason: 'octoguard', i18n_key: 'octoguard.blocked' })
+    const r = await pub()
+    expect(r.statusCode).toBe(422)
+    expect(og.publish).not.toHaveBeenCalled()
+    expect(fiche!.state).toBe('draft')
+  })
+
+  it('retenue : 202, la fiche passe « held », la retenue « creation » porte l’identifiant de la fiche, rien publié', async () => {
+    og.moderate.mockResolvedValue({ blocked: false, hold: { rule_id: 'r1', rule_name: 'Liens', excerpt: 'https://…' } })
+    const r = await pub()
+    expect(r.statusCode).toBe(202)
+    expect(r.json()).toMatchObject({ held: true, code: 'OCTOGUARD_HELD' })
+    expect(fiche!.state).toBe('held')
+    expect(og.hold).toHaveBeenCalledWith(expect.objectContaining({
+      kind: 'creation', authorId: 'lea', categoryId: POLYGONE.thread_category,
+      payload: expect.objectContaining({ title: 'Cartouche', creation_id: ID }),
+    }))
+    expect(og.publish).not.toHaveBeenCalled()
+  })
+
+  it('la file de l’auteur est pleine : 422, et la fiche redevient un brouillon (rien ne reste coincé)', async () => {
+    og.moderate.mockResolvedValue({ blocked: false, hold: { rule_id: 'r1', rule_name: 'Liens', excerpt: 'x' } })
+    og.hold.mockResolvedValue({ ok: false, code: 'HELD_LIMIT' })
+    const r = await pub()
+    expect(r.statusCode).toBe(422)
+    expect(r.json().code).toBe('OCTOGUARD_HELD_LIMIT')
+    expect(og.release).toHaveBeenCalledWith(ID)
+  })
+
+  it('signalée (règle « signaler ») : publiée, et un dossier s’ouvre sur le sujet lié', async () => {
+    og.moderate.mockResolvedValue({ blocked: false, report: { rule_name: 'Mots', excerpt: 'x' } })
+    expect((await pub()).statusCode).toBe(201)
+    expect(og.report).toHaveBeenCalledWith({ targetType: 'thread', targetId: 'th-1', ruleName: 'Mots', excerpt: 'x' })
+  })
+
+  it('l’admin n’a pas choisi la catégorie des sujets : 409 CREATIONS_NOT_READY, OctoGuard pas même appelé', async () => {
+    configValue = JSON.stringify({ ...POLYGONE, thread_category: '' })
+    const r = await pub()
+    expect(r.json().code).toBe('CREATIONS_NOT_READY')
+    expect(og.moderate).not.toHaveBeenCalled()
+  })
+
+  it('la catégorie réglée n’existe plus : 409 CREATIONS_NOT_READY', async () => {
+    configValue = JSON.stringify({ ...POLYGONE, thread_category: '99999999-9999-4999-8999-999999999999' })
+    expect((await pub()).json().code).toBe('CREATIONS_NOT_READY')
+  })
+
+  it('le type a été éteint depuis le brouillon : 400, la fiche est revérifiée contre les réglages actuels', async () => {
+    configValue = JSON.stringify({ ...POLYGONE, types: POLYGONE.types.map(t => (t.key === 'jeu' ? { ...t, enabled: false } : t)) })
+    const r = await pub()
+    expect(r.json()).toMatchObject({ code: 'CREATION_UNKNOWN_TYPE', field: 'type_key' })
+    expect(og.publish).not.toHaveBeenCalled()
+  })
+
+  it('sourdine globale : 403 MUTED', async () => {
+    og.muted.mockResolvedValue({ muted: true, channel_id: null, expires_at: null })
+    expect((await pub()).json().code).toBe('MUTED')
+  })
+
+  it('banni : 403', async () => {
+    banned = true
+    expect((await pub()).json().code).toBe('BANNED')
+  })
+
+  it('la fiche d’un autre : 404', async () => {
+    expect((await pub('kev')).statusCode).toBe(404)
+  })
+
+  it('déjà publiée : 409 ; en relecture : 409', async () => {
+    fiche = ROW({ state: 'published' })
+    expect((await pub()).json().code).toBe('CREATION_ALREADY_PUBLISHED')
+    fiche = ROW({ state: 'held' })
+    expect((await pub()).json().code).toBe('CREATION_UNDER_REVIEW')
+  })
+
+  it('l’écriture tout-ou-rien a échoué : 409, rien n’est annoncé', async () => {
+    og.publish.mockResolvedValue(null)
+    const r = await pub()
+    expect(r.json().code).toBe('CREATION_PUBLISH_FAILED')
+    expect(og.after).not.toHaveBeenCalled()
+  })
+})
+
+describe('changer l’état, supprimer une fiche publiée', () => {
+  it('l’auteur change l’état de sa fiche publiée', async () => {
+    fiche = ROW({ state: 'published' })
+    const r = await app.inject({ method: 'POST', url: `/api/v1/creations/${ID}/status`, headers: as('lea'), payload: { status: 'demo' } })
+    expect(r.json()).toEqual({ status: 'demo', advanced: true })
+  })
+  it('un état inconnu : 400 ; la fiche d’un autre : 404', async () => {
+    fiche = ROW({ state: 'published' })
+    expect((await app.inject({ method: 'POST', url: `/api/v1/creations/${ID}/status`, headers: as('lea'), payload: { status: 'abandonne' } })).statusCode).toBe(400)
+    expect((await app.inject({ method: 'POST', url: `/api/v1/creations/${ID}/status`, headers: as('kev'), payload: { status: 'demo' } })).statusCode).toBe(404)
+  })
+  it('l’auteur supprime sa fiche publiée', async () => {
+    fiche = ROW({ state: 'published' })
+    expect((await app.inject({ method: 'DELETE', url: `/api/v1/creations/${ID}`, headers: as('lea') })).json()).toEqual({ ok: true })
+  })
+  it('pendant une relecture : 409, on ne peut pas faire disparaître ce que l’équipe relit', async () => {
+    fiche = ROW({ state: 'held' })
+    expect((await app.inject({ method: 'DELETE', url: `/api/v1/creations/${ID}`, headers: as('lea') })).json().code).toBe('CREATION_UNDER_REVIEW')
   })
 })
