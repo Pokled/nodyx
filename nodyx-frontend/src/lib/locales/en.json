@@ -7942,5 +7942,22 @@
   "hpw.threads.anat_click_l": "The click",
   "hpw.threads.anat_click": "Opens the topic.",
   "hpw.threads.anat_empty_l": "An empty category",
-  "hpw.threads.anat_empty": "An invitation to write the first topic."
+  "hpw.threads.anat_empty": "An invitation to write the first topic.",
+  "hpe.cat.agenda.name": "Coming up",
+  "hpe.cat.agenda.desc": "The next events, read from the calendar.",
+  "hpw.agenda.label": "Coming up",
+  "hpw.agenda.desc": "The next events, read from the calendar.",
+  "hpw.agenda.title": "Title",
+  "hpw.agenda.title_ph": "Coming up",
+  "hpw.agenda.count": "Number of events",
+  "hpw.agenda.count_hint": "Closest first. Events come from the calendar: nothing to copy here.",
+  "hpw.agenda.when_time": "{{day}} at {{time}}",
+  "hpw.agenda.empty": "Nothing planned for now.",
+  "hpw.agenda.open_calendar": "See the calendar",
+  "hpw.agenda.anat_events_l": "Events",
+  "hpw.agenda.anat_events": "Those of the calendar (public), closest first. The click opens the event.",
+  "hpw.agenda.anat_time_l": "Date and time",
+  "hpw.agenda.anat_time": "In the visitor’s time, wherever they are.",
+  "hpw.agenda.anat_empty_l": "No event",
+  "hpw.agenda.anat_empty": "The block shows “Nothing planned for now” and leads to the calendar."
 }
