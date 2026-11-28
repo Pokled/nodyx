@@ -7,7 +7,6 @@
   "lib/components/homepage/plugins/header.ts": 2,
   "lib/components/homepage/plugins/hero-banner.ts": 14,
   "lib/components/homepage/plugins/join-card.ts": 5,
-  "lib/components/homepage/plugins/recent-threads.ts": 6,
   "lib/components/homepage/plugins/social-links-bar.ts": 1,
   "lib/components/homepage/plugins/twitch-stream.ts": 24,
   "lib/components/homepage/widgetSchemas.ts": 19,

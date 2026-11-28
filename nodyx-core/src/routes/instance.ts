@@ -243,18 +243,34 @@ export default async function instanceRoutes(app: FastifyInstance) {
   })
 
   // GET /api/v1/instance/threads/recent
-  // Returns the 10 most recent threads across all categories
-  app.get('/threads/recent', { preHandler: [rateLimit] }, async (_request, reply) => {
+  // Returns the most recent threads (10 at most), across all categories or from one.
+  // ?category=<slug|id> : les sujets d'UNE catégorie, filtrés ici et non dans le navigateur
+  // (lot L7 de l'éditeur d'accueil : filtrer les 10 derniers du forum faisait paraître vide
+  // une catégorie calme). ?limit=1..10. Les règles de visibilité ne changent pas.
+  app.get('/threads/recent', { preHandler: [rateLimit] }, async (request, reply) => {
     const communityId = await getCommunityId()
     if (!communityId) {
       return reply.send({ threads: [] })
     }
+
+    const q = request.query as { category?: unknown; limit?: unknown }
+    const category = typeof q.category === 'string' ? q.category.trim().slice(0, 120) : ''
+    const n = Math.floor(Number(q.limit))
+    const limit = Number.isFinite(n) && n >= 1 ? Math.min(10, n) : 10   // absent ou invalide : 10
+    const params: unknown[] = [communityId]
+    let categoryFilter = ''
+    if (category) {
+      params.push(category)
+      categoryFilter = `AND (c.id::text = $${params.length} OR c.slug = $${params.length})`
+    }
+    params.push(limit)
 
     const { rows } = await db.query(
       `SELECT
          t.id, t.title, t.views, t.is_locked, t.created_at,
          c.id   AS category_id,
          c.name AS category_name,
+         c.slug AS category_slug,
          u.username AS author_username,
          u.avatar   AS author_avatar,
          (SELECT COUNT(*)::int FROM posts p WHERE p.thread_id = t.id) AS post_count,
@@ -271,12 +287,13 @@ export default async function instanceRoutes(app: FastifyInstance) {
          -- public que s'il a été explicitement mis en avant : un brouillon
          -- d'annonce ne doit pas fuiter avant publication.
          AND (c.post_min_role = 'member' OR t.is_featured = true)
+         ${categoryFilter}
        ORDER BY COALESCE(
          (SELECT MAX(p3.created_at) FROM posts p3 WHERE p3.thread_id = t.id),
          t.created_at
        ) DESC
-       LIMIT 10`,
-      [communityId]
+       LIMIT $${params.length}`,
+      params
     )
 
     return reply.send({ threads: rows })
