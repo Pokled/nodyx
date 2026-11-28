@@ -35,7 +35,7 @@ export const load: PageServerLoad = async ({ fetch, parent }) => {
 
 	// Chiffres (lot L4) : les tags ne sont chargés que si un chiffre de la grille publiée en
 	// compte ; catégories et événements sont déjà là.
-	const tagsJson = layoutUsesTags(gridJson.layout)
+	const tagsJson: { tags?: unknown } = layoutUsesTags(gridJson.layout)
 		? await apiFetch(fetch, '/instance/tags').then(r => (r.ok ? r.json() : {})).catch(() => ({}))
 		: {}
 	const extras = measureExtras({ categories: catJson.categories, tags: tagsJson.tags, events: eventsJson?.events })
