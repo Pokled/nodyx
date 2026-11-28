@@ -7920,5 +7920,22 @@
   "hpw.metiers.ex2_name": "Artiste 3D et 2D",
   "hpw.metiers.ex2_text": "Modélisation, texture, animation, pixel art, concept.",
   "hpw.metiers.ex3_name": "Son et musique",
-  "hpw.metiers.ex3_text": "Composition, sound design, intégration audio."
+  "hpw.metiers.ex3_text": "Composition, sound design, intégration audio.",
+  "hpe.cat.agenda.name": "À venir",
+  "hpe.cat.agenda.desc": "Les prochains événements, lus dans l’agenda.",
+  "hpw.agenda.label": "À venir",
+  "hpw.agenda.desc": "Les prochains événements, lus dans l’agenda.",
+  "hpw.agenda.title": "Titre",
+  "hpw.agenda.title_ph": "À venir",
+  "hpw.agenda.count": "Nombre d’événements",
+  "hpw.agenda.count_hint": "Les plus proches d’abord. Les événements viennent de l’agenda : rien à recopier ici.",
+  "hpw.agenda.when_time": "{{day}} à {{time}}",
+  "hpw.agenda.empty": "Rien de prévu pour l’instant.",
+  "hpw.agenda.open_calendar": "Voir l’agenda",
+  "hpw.agenda.anat_events_l": "Les événements",
+  "hpw.agenda.anat_events": "Ceux de l’agenda (publics), les plus proches d’abord. Le clic ouvre l’événement.",
+  "hpw.agenda.anat_time_l": "La date et l’heure",
+  "hpw.agenda.anat_time": "À l’heure du visiteur, où qu’il soit.",
+  "hpw.agenda.anat_empty_l": "Aucun événement",
+  "hpw.agenda.anat_empty": "Le bloc affiche « Rien de prévu pour l’instant » et mène à l’agenda."
 }

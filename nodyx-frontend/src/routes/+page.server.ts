@@ -1,6 +1,7 @@
 import type { PageServerLoad } from './$types';
 import { apiFetch } from '$lib/api';
 import { layoutUsesTags, measureExtras } from '$lib/homepage/measures';
+import { upcomingEvents } from '$lib/homepage/agenda';
 
 export const load: PageServerLoad = async ({ fetch, parent }) => {
 	const { modules, ssrLocale } = await parent()
@@ -10,7 +11,7 @@ export const load: PageServerLoad = async ({ fetch, parent }) => {
 		apiFetch(fetch, '/instance/categories'),
 		apiFetch(fetch, '/instance/threads/recent'),
 		apiFetch(fetch, '/instance/threads/featured'),
-		modules['events-public'] ? apiFetch(fetch, '/instance/events-public?limit=4') : Promise.resolve(null),
+		modules['events-public'] ? apiFetch(fetch, '/instance/events-public?limit=6') : Promise.resolve(null),
 		apiFetch(fetch, '/instance/homepage'),
 		apiFetch(fetch, '/widget-store-public'),
 		apiFetch(fetch, '/instance/homepage/grid'),
@@ -100,6 +101,8 @@ export const load: PageServerLoad = async ({ fetch, parent }) => {
 			version:      infoJson.version       ?? null,
 			// Ce que le bloc Chiffres lit (lot L4)
 			...extras,
+			// Ce que le bloc « À venir » lit (lot L3)
+			events: upcomingEvents(eventsJson?.events),
 		},
 		categories:    catJson.categories      ?? [],
 		threads:       threadsJson.threads      ?? [],

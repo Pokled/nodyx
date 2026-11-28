@@ -24,6 +24,7 @@ export const RESERVED_EXTENSION_IDS: ReadonlySet<string> = new Set([
   'vitrine',
   'metiers',
   'etapes',
+  'agenda',
   // Préfixes de service, réservés pour éviter toute confusion d'origine
   'nodyx',
   'core',
