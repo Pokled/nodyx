@@ -7,11 +7,13 @@
 	import { X, Upload } from 'lucide-svelte'
 	import { assetUrl, assetThumb, type AssetRef } from '$lib/homepage/fields'
 
-	let { t, token, onpick, onclose }: {
+	let { t, token, onpick, onclose, listUrl = '/api/v1/assets?type=image&limit=100' }: {
 		t: (key: string, vars?: Record<string, string>) => string
 		token: string
 		onpick: (url: string) => void
 		onclose: () => void
+		/** D'où viennent les images proposées : la médiathèque de l'instance (éditeur d'accueil), ou celles d'un membre (fiche création). */
+		listUrl?: string
 	} = $props()
 
 	let assets = $state<AssetRef[]>([])
@@ -23,8 +25,9 @@
 
 	async function load() {
 		try {
-			const res = await fetch('/api/v1/assets?type=image&limit=100')
-			assets = res.ok ? ((await res.json()).assets ?? []) : []
+			const res = await fetch(listUrl)
+			// Seulement des images (la liste d'un membre mêle cadres, sons, émojis…)
+			assets = res.ok ? ((await res.json()).assets ?? []).filter((a: AssetRef & { asset_type?: string; mime_type?: string }) => a.asset_type === 'image' || (a.mime_type ?? '').startsWith('image/')) : []
 			phase = res.ok ? 'ready' : 'error'
 		} catch { phase = 'error' }
 	}
