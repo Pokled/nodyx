@@ -2,12 +2,12 @@
 /** Le réglage de la maquette Polygone (écran « Réglages de la fiche »), un vrai cas. */
 export const POLYGONE = {
   types: [
-    { key: 'jeu', name: 'Un jeu', icon: 'manette', needs_tool: true, enabled: true },
-    { key: '3d', name: 'Du 3D ou des assets', icon: 'cube', needs_tool: true, enabled: true },
-    { key: 'son', name: 'De la musique ou du son', icon: 'note', needs_tool: true, enabled: true },
-    { key: 'outil', name: 'Un outil ou un logiciel', icon: 'cle', needs_tool: false, enabled: true },
-    { key: 'vfx', name: 'Un effet, un shader', icon: 'etincelle', needs_tool: true, enabled: true },
-    { key: 'chaine', name: 'Ta chaîne, tes lives', icon: 'camera', needs_tool: false, enabled: false },
+    { key: 'jeu', name: 'Un jeu', short: 'Jeux', icon: 'manette', needs_tool: true, enabled: true },
+    { key: '3d', name: 'Du 3D ou des assets', short: '3D et assets', icon: 'cube', needs_tool: true, enabled: true },
+    { key: 'son', name: 'De la musique ou du son', short: 'Musique et son', icon: 'note', needs_tool: true, enabled: true },
+    { key: 'outil', name: 'Un outil ou un logiciel', short: 'Outils', icon: 'cle', needs_tool: false, enabled: true },
+    { key: 'vfx', name: 'Un effet, un shader', short: 'VFX', icon: 'etincelle', needs_tool: true, enabled: true },
+    { key: 'chaine', name: 'Ta chaîne, tes lives', short: 'Chaînes', icon: 'camera', needs_tool: false, enabled: false },
   ],
   tools: { quick: ['Godot', 'Unity', 'Unreal', 'Blender'], all: ['GameMaker', 'Bevy', 'Aseprite', 'FMOD'], free: true },
   needs: {

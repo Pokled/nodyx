@@ -286,6 +286,8 @@ export async function listPublished(q: Query, communityId: string, f: ListFilter
   const { rows } = await q(
     `SELECT c.id, c.slug, c.type_key, c.type_label, c.title, c.pitch, c.status, c.tool, c.studio,
             c.cover_url, c.needs, c.need_other, c.terms, c.advanced_at, c.featured_at,
+            -- « À tester » sur la carte : la même règle que le filtre (une démo, ou un lien pour tester)
+            (c.status = 'demo' OR c.try_url <> '') AS testable,
             -- Le curseur garde la date À LA MICROSECONDE (une Date JavaScript s'arrête à la
             -- milliseconde : deux fiches avancées dans la même milliseconde se perdraient)
             to_char(c.advanced_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at,

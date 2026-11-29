@@ -38,6 +38,7 @@ describe('validateConfig : ce que l’admin envoie', () => {
     ['catégorie qui n’est pas un identifiant', (c: any) => { c.thread_category = "x' OR 1=1" }, 'CREATIONS_CONFIG_BAD_CATEGORY @ thread_category'],
     ['limite par membre hors bornes', (c: any) => { c.max_per_member = 0 }, 'CREATIONS_CONFIG_BAD_NUMBER @ max_per_member'],
     ['limite par membre décimale', (c: any) => { c.max_per_member = 2.5 }, 'CREATIONS_CONFIG_BAD_NUMBER @ max_per_member'],
+    ['nom court trop long', (c: any) => { c.types[0].short = 'x'.repeat(25) }, 'CREATIONS_CONFIG_TOO_LONG @ types[0].short'],
     ['types qui ne sont pas une liste', (c: any) => { c.types = 'jeu' }, 'CREATIONS_CONFIG_INVALID @ types'],
   ])('refuse : %s', (_nom, casse, attendu) => {
     const c = clone(POLYGONE); casse(c)
@@ -63,7 +64,7 @@ describe('normalizeConfig : relire sans jamais planter', () => {
       fields: [{ id: 'genre', name: 'Genre', options: ['RPG'], types: ['jeu', 'fantome'] }, { id: 'vide', name: 'Vide', options: [], types: ['jeu'] }],
       max_per_member: 5000,
     })
-    expect(n.types).toEqual([{ key: 'jeu', name: 'Un jeu', icon: 'globe', needs_tool: false, enabled: true }])
+    expect(n.types).toEqual([{ key: 'jeu', name: 'Un jeu', short: '', icon: 'globe', needs_tool: false, enabled: true }])
     expect(n.fields).toEqual([{ id: 'genre', name: 'Genre', multi: false, options: ['RPG'], types: ['jeu'], allow_add: false }])
     expect(n.max_per_member).toBe(LIMITS.perMemberMax)
   })

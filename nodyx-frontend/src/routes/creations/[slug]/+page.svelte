@@ -63,7 +63,7 @@
 		busy = true
 		try {
 			const res = await fetch(`/api/v1/creations/${f.id}`, { method: 'DELETE', headers: auth() })
-			if (res.ok) { confirmEl?.close(); await goto('/'); return }
+			if (res.ok) { confirmEl?.close(); await goto('/creations/mine'); return }
 			const json = await res.json().catch(() => ({}))
 			const key = `cre.err.${json.code}`
 			notice = tFn(key) === key ? tFn('cre.f.error') : tFn(key)
@@ -79,7 +79,7 @@
 </svelte:head>
 
 <div class="fc">
-	<div class="fc-fil"><span>{tFn('cre.f.crumb')}</span> › <span>{f.type_label}</span></div>
+	<div class="fc-fil"><a href="/creations">{tFn('cre.f.crumb')}</a> › <a href="/creations?type={encodeURIComponent(f.type_key)}">{f.type_label}</a></div>
 
 	{#if data.isAuthor && f.state === 'draft'}
 		<div class="fc-bandeau fc-brouillon" role="status">
@@ -232,6 +232,8 @@
 <style>
 	.fc { flex: 1 0 auto; width: 100%; max-width: 1100px; margin: 0 auto; padding: 20px 16px 48px; box-sizing: border-box; color: var(--nx-text); container-type: inline-size; }
 	.fc-fil { font-size: 14px; color: var(--nx-text-muted); margin: 0 0 12px; }
+	.fc-fil a { color: inherit; text-decoration: none; }
+	.fc-fil a:hover { color: var(--nx-header-accent); }
 	.fc-bandeau { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 16px; margin-bottom: 14px; border: 1px solid var(--nx-border); background: var(--nx-surface); }
 	.fc-bandeau p { margin: 0; }
 	.fc-brouillon { background: var(--nx-header-accent-soft, var(--nx-surface)); }

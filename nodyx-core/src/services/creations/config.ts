@@ -20,7 +20,7 @@ export const TYPE_ICONS = ['manette', 'cube', 'note', 'cle', 'etincelle', 'camer
 export type TypeIcon = typeof TYPE_ICONS[number]
 
 export const LIMITS = {
-  types: 12, typeName: 40,
+  types: 12, typeName: 40, typeShort: 24,
   quickTools: 4, tools: 200, toolName: 40,
   families: 6, familyName: 40, familyItems: 20, needName: 40,
   fields: 8, fieldName: 40, fieldOptions: 30, optionName: 40,
@@ -30,7 +30,8 @@ export const LIMITS = {
 const KEY_RE = /^[a-z0-9][a-z0-9-]{0,23}$/
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-export interface CreationType { key: string; name: string; icon: TypeIcon; needs_tool: boolean; enabled: boolean }
+/** `short` : le nom court des filtres de la page des créations (« Jeux ») ; vide = le nom complet (« Un jeu »). */
+export interface CreationType { key: string; name: string; short: string; icon: TypeIcon; needs_tool: boolean; enabled: boolean }
 export interface NeedFamily { name: string; items: string[]; terms: boolean }
 export interface ExtraField { id: string; name: string; multi: boolean; options: string[]; types: string[]; allow_add: boolean }
 export interface CreationsConfig {
@@ -86,7 +87,7 @@ export function normalizeConfig(raw: unknown): CreationsConfig {
     const name = cleanLabel(t.name, LIMITS.typeName)
     if (!KEY_RE.test(key) || keys.has(key) || !name) continue
     keys.add(key)
-    types.push({ key, name, icon: (TYPE_ICONS as readonly string[]).includes(t.icon as string) ? t.icon as TypeIcon : 'globe', needs_tool: t.needs_tool === true, enabled: t.enabled !== false })
+    types.push({ key, name, short: cleanLabel(t.short, LIMITS.typeShort), icon: (TYPE_ICONS as readonly string[]).includes(t.icon as string) ? t.icon as TypeIcon : 'globe', needs_tool: t.needs_tool === true, enabled: t.enabled !== false })
     if (types.length >= LIMITS.types) break
   }
   const tools = asObject(r.tools)
@@ -162,7 +163,12 @@ export function validateConfig(raw: unknown): CreationsConfig {
     if (keys.has(t.key as string)) fail('CREATIONS_CONFIG_DUPLICATE', `types[${i}].key`)
     keys.add(t.key as string)
     if (!(TYPE_ICONS as readonly string[]).includes(t.icon as string)) fail('CREATIONS_CONFIG_BAD_ICON', `types[${i}].icon`)
-    return { key: t.key as string, name: label(t.name, LIMITS.typeName, `types[${i}].name`), icon: t.icon as TypeIcon, needs_tool: t.needs_tool === true, enabled: t.enabled !== false }
+    let short = ''
+    if (t.short !== undefined && t.short !== '') {
+      short = cleanLabel(t.short, LIMITS.typeShort)
+      if (!short) fail(typeof t.short === 'string' && t.short.trim().length > LIMITS.typeShort ? 'CREATIONS_CONFIG_TOO_LONG' : 'CREATIONS_CONFIG_EMPTY_LABEL', `types[${i}].short`)
+    }
+    return { key: t.key as string, name: label(t.name, LIMITS.typeName, `types[${i}].name`), short, icon: t.icon as TypeIcon, needs_tool: t.needs_tool === true, enabled: t.enabled !== false }
   })
   const tools = asObject(r.tools)
   const needs = asObject(r.needs)
