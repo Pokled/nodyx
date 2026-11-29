@@ -29,7 +29,7 @@
 	let reached = $state(1)
 	let saving = $state(false)
 	let error = $state<{ code: string; field?: string } | null>(null)
-	let done = $state<null | { kind: 'published' | 'held' | 'saved'; threadId?: string }>(null)
+	let done = $state<null | { kind: 'published' | 'held' | 'saved'; threadId?: string; slug?: string }>(null)
 	let picker = $state<null | 'cover' | 'shot'>(null)
 	let toolOther = $state(false)
 	let addValue = $state<Record<string, string>>({})
@@ -112,13 +112,13 @@
 				// reprend au lieu d'ouvrir un formulaire vide (qui créerait un second brouillon).
 				try { replaceState(`/creations/edit/${encodeURIComponent(id!)}`, {}) } catch { /* routeur pas prêt : sans gravité */ }
 			}
-			if (published) { done = { kind: 'saved' }; return true }
+			if (published) { done = { kind: 'saved', slug: json.creation?.slug }; return true }
 			if (!publish) return true
 			const pub = await fetch(`/api/v1/creations/${id}/publish`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
 			const pj = await pub.json().catch(() => ({}))
 			if (pub.status === 202) { done = { kind: 'held' }; return true }
 			if (!pub.ok) return fail(pj)
-			done = { kind: 'published', threadId: pj.creation?.thread_id }
+			done = { kind: 'published', threadId: pj.creation?.thread_id, slug: pj.creation?.slug }
 			return true
 		} catch {
 			error = { code: 'NETWORK' }
@@ -157,7 +157,10 @@
 	<div class="pf-done" role="status">
 		<h2>{tFn(`cre.done.${done.kind}`)}</h2>
 		<p>{tFn(`cre.done.${done.kind}_help`)}</p>
-		{#if done.threadId}<a class="pf-btn pf-btn-p" href="/forum/sujet/{encodeURIComponent(done.threadId)}">{tFn('cre.done.open_thread')}</a>{/if}
+		<div class="pf-done-act">
+			{#if done.slug}<a class="pf-btn pf-btn-p" href="/creations/{encodeURIComponent(done.slug)}">{tFn('cre.done.open_fiche')}</a>{/if}
+			{#if done.threadId}<a class="pf-btn" href="/forum/sujet/{encodeURIComponent(done.threadId)}">{tFn('cre.done.open_thread')}</a>{/if}
+		</div>
 	</div>
 {:else}
 <div class="pf-c">
@@ -433,6 +436,7 @@
 	.pf-done { max-width: 620px; background: var(--nx-surface); border: 1px solid var(--nx-border); border-radius: var(--nx-r-panneau, 10px); padding: 28px; color: var(--nx-text); }
 	.pf-done h2 { margin: 0 0 8px; font-size: 24px; font-weight: 700; }
 	.pf-done p { margin: 0 0 18px; color: var(--nx-text-muted); line-height: 1.55; }
+	.pf-done-act { display: flex; flex-wrap: wrap; gap: 8px; }
 
 	@container (min-width: 1180px) {
 		.pf { grid-template-columns: 200px minmax(0, 1fr) 340px; grid-template-areas: 'steps form apercu'; }
