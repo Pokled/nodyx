@@ -1,6 +1,6 @@
 <script module lang="ts">
 	export type HeldItem = {
-		id: string; kind: 'chat' | 'post' | 'thread' | 'post_edit' | 'creation'; author_id: string; author_username: string; author_created_at: string
+		id: string; kind: 'chat' | 'post' | 'thread' | 'post_edit' | 'creation' | 'creation_edit'; author_id: string; author_username: string; author_created_at: string
 		channel_id: string | null; thread_id: string | null; channel_name: string | null; thread_title: string | null
 		place_category_id: string | null; category_name: string | null
 		payload: { content: string; title?: string }; rule_name: string; also_matched: string[] | null; created_at: string
@@ -191,6 +191,8 @@
 		const hrs = Math.max(0, Math.floor(left / 3_600_000))
 		return hrs >= 24 ? tFn('og2.rp_left_d', { d: Math.floor(hrs / 24), h: hrs % 24 }) : tFn('og2.rp_left_h', { h: Math.max(1, hrs) })
 	}
+	/** Une modification retenue (réponse du forum, fiche des créations) : l'ancienne version reste en ligne. */
+	const isEdit = (k: HeldItem['kind']) => k === 'post_edit' || k === 'creation_edit'
 	const placeShort = (x: HeldItem) =>
 		x.kind === 'chat' ? (x.channel_name ? `#${x.channel_name}` : tFn('og2.rp_place_chat'))
 		: x.kind === 'thread' ? [x.category_name, tFn('og2.rv_new_thread')].filter(Boolean).join(', ')
@@ -299,7 +301,7 @@
 				</dl>
 
 				<div class="rv-conv-head">
-					<span class="rv-lbl">{h.kind === 'chat' ? tFn('og2.rv_conv_chat', { place: h.channel_name ? `#${h.channel_name}` : tFn('og2.rp_place_chat') }) : h.kind === 'thread' ? tFn('og2.rv_conv_new') : h.kind === 'creation' ? tFn('og2.rv_conv_creation') : tFn('og2.rv_conv_forum')}</span>
+					<span class="rv-lbl">{h.kind === 'chat' ? tFn('og2.rv_conv_chat', { place: h.channel_name ? `#${h.channel_name}` : tFn('og2.rp_place_chat') }) : h.kind === 'thread' ? tFn('og2.rv_conv_new') : h.kind === 'creation' || h.kind === 'creation_edit' ? tFn('og2.rv_conv_creation') : tFn('og2.rv_conv_forum')}</span>
 					<span class="rv-legend">
 						<span><i class="rv-k-this"></i>{tFn('og2.rv_legend_this')}</span>
 						{#if lines.some((l) => l.mark === 'also')}<span><i class="rv-k-also"></i>{tFn('og2.rv_legend_also')}</span>{/if}
@@ -322,22 +324,22 @@
 								<span class="rv-ava" style="background: {tint(l.who)}">{initial(l.who)}</span>
 								<span class="rv-msg-h">
 									<b>{l.who}</b><time datetime={l.at}>{time(l.at)}</time>
-									{#if l.mark === 'this'}<span class="rv-tag">{tFn(h.kind === 'post_edit' ? 'og2.rv_tag_edit' : 'og2.rv_tag_this')}</span>{/if}
+									{#if l.mark === 'this'}<span class="rv-tag">{tFn(isEdit(h.kind) ? 'og2.rv_tag_edit' : 'og2.rv_tag_this')}</span>{/if}
 									{#if l.mark === 'also'}<span class="rv-tag">{tFn('og2.rv_tag_also')}</span>{/if}
 								</span>
 								{#if l.mark === 'this' && h.payload.title}<p class="rv-subject">{h.payload.title}</p>{/if}
 								{#if l.text === null}<p class="rv-faint">{tFn('og2.rv_deleted')}</p>{:else if kind}<p class="rv-notext">{tFn(`og2.rv_notext_${kind}`)}</p>{:else}<p>{l.text}</p>{/if}
 								{#if l.mark === 'this'}
-									{#if h.kind === 'post_edit' && ctxOk?.current}
+									{#if isEdit(h.kind) && ctxOk?.current}
 										<details class="rv-current"><summary>{tFn('og2.rv_current_text')}</summary><p>{htmlToText(ctxOk.current)}</p></details>
 									{/if}
 									<div class="rv-decide">
-										<span class="rv-q">{tFn(h.kind === 'post_edit' ? 'og2.rv_question_edit' : h.kind === 'creation' ? 'og2.rv_question_creation' : 'og2.rv_question')}</span>
+										<span class="rv-q">{tFn(isEdit(h.kind) ? 'og2.rv_question_edit' : h.kind === 'creation' ? 'og2.rv_question_creation' : 'og2.rv_question')}</span>
 										<button type="button" class="rv-btn rv-btn-refuse" disabled={busy} onclick={() => decide('refuse')}>
 											<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>{tFn('og2.rp_refuse')}
 										</button>
 										<button type="button" class="rv-btn rv-btn-publish" disabled={busy} onclick={() => decide('approve')}>
-											<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M20 6L9 17l-5-5" /></svg>{tFn(h.kind === 'post_edit' ? 'og2.rp_approve_edit' : 'og2.rp_approve')}
+											<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M20 6L9 17l-5-5" /></svg>{tFn(isEdit(h.kind) ? 'og2.rp_approve_edit' : 'og2.rp_approve')}
 										</button>
 									</div>
 									{#if error}<p class="rv-error" role="alert">{error}</p>{/if}

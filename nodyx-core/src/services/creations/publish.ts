@@ -16,6 +16,8 @@ import { announceThread } from '../webhooks/announce'
 import { generateSlug } from '../../models/thread'
 import { sanitize } from '../../utils/sanitize'
 import { creationThreadStrings, resolveServerLocale } from '../../i18n/serverStrings'
+import { DRAFT_COLUMNS, draftParams } from './store'
+import type { DraftValues } from './fiche'
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
@@ -116,4 +118,71 @@ export async function releaseHeldCreation(
   query: (sql: string, params: unknown[]) => Promise<unknown> = (sql, params) => db.query(sql, params),
 ): Promise<void> {
   await query(`UPDATE creations SET state = 'draft', updated_at = NOW() WHERE id = $1 AND state = 'held'`, [creationId])
+}
+
+// ── Modifier une fiche publiée (lot C2a-2) ────────────────────────────────────
+
+type Q = (sql: string, params: unknown[]) => Promise<{ rows: unknown[] }>
+const dbq: Q = (sql, params) => db.query(sql, params)
+
+/**
+ * Applique une modification à une fiche PUBLIÉE de son auteur, et garde le titre du sujet lié
+ * accordé au nom de la fiche, tout ou rien. null : rien appliqué (ce n'est plus une fiche publiée
+ * de cet auteur, ou une étape a échoué).
+ */
+export async function applyPublishedEdit(
+  creationId: string, authorId: string, v: DraftValues,
+  connect: () => Promise<TxClient> = () => db.connect() as unknown as Promise<TxClient>,
+): Promise<{ id: string; thread_id: string | null } | null> {
+  const client = await connect()
+  try {
+    await client.query('BEGIN')
+    const sets = DRAFT_COLUMNS.map((c, i) => `${c} = $${i + 3}`).join(', ')
+    const { rows } = await client.query<{ id: string; thread_id: string | null }>(
+      `UPDATE creations SET ${sets}, updated_at = NOW()
+        WHERE id = $1 AND author_id = $2 AND state = 'published'
+        RETURNING id, thread_id`,
+      [creationId, authorId, ...draftParams(v)],
+    )
+    const c = rows[0]
+    if (!c) { await client.query('ROLLBACK'); return null }
+    if (c.thread_id) {
+      await client.query(`UPDATE threads SET title = $1 WHERE id = $2 AND author_id = $3`, [v.title, c.thread_id, authorId])
+    }
+    await client.query('COMMIT')
+    return c
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {})
+    console.warn('[creations] edit failed, nothing written:', err)
+    return null
+  } finally {
+    client.release()
+  }
+}
+
+/** Une modification de cette fiche attend-elle déjà l'équipe ? (une seule à la fois : sinon, approuver l'ancienne après la nouvelle ramènerait la fiche en arrière) */
+export async function hasPendingEdit(creationId: string, query: Q = dbq): Promise<boolean> {
+  const { rows } = await query(
+    `SELECT 1 FROM octoguard_held
+      WHERE kind = 'creation_edit' AND status = 'pending' AND payload->>'creation_id' = $1
+      LIMIT 1`,
+    [creationId],
+  )
+  return rows.length > 0
+}
+
+/**
+ * L'auteur d'une fiche vient de répondre dans son sujet lié : la fiche remonte dans la vitrine,
+ * au plus une fois par 24 h (même règle que le changement d'état). Une réponse d'un autre membre
+ * ne fait rien remonter. Ne lève jamais : une réponse du forum ne dépend pas des créations.
+ */
+export async function advanceOnAuthorPost(threadId: string, authorId: string, query: Q = dbq): Promise<void> {
+  try {
+    await query(
+      `UPDATE creations SET advanced_at = NOW()
+        WHERE thread_id = $1 AND author_id = $2 AND state = 'published'
+          AND advanced_at < NOW() - INTERVAL '24 hours'`,
+      [threadId, authorId],
+    )
+  } catch { /* la réponse est publiée ; la vitrine attendra la prochaine */ }
 }

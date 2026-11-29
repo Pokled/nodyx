@@ -8002,5 +8002,6 @@
   "og2.rv_new_creation": "nouvelle fiche",
   "og2.rv_new_creation_titled": "fiche « {{title}} »",
   "og2.rv_conv_creation": "La fiche, telle que le membre l’a remplie (liens compris)",
-  "og2.rv_question_creation": "Cette fiche peut-elle être publiée ?"
+  "og2.rv_question_creation": "Cette fiche peut-elle être publiée ?",
+  "og2.rv_kind_creation_edit": "Modification d’une fiche des créations"
 }

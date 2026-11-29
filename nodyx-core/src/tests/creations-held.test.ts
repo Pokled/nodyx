@@ -6,7 +6,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 // retenue en attente ; refuser ou laisser expirer remet la fiche en BROUILLON ; la
 // notification de l'auteur mène au sujet publié. Les autres types ne sont pas touchés.
 
-const { st, calls, publishMock, afterMock, releaseMock, notifMock } = vi.hoisted(() => ({
+const { st, calls, publishMock, afterMock, releaseMock, notifMock, applyMock, advanceMock } = vi.hoisted(() => ({
+  applyMock: vi.fn(),
+  advanceMock: vi.fn(),
   st: { held: null as null | Record<string, unknown>, claimable: true, banned: false },
   calls: [] as Array<{ sql: string; params: unknown[] }>,
   publishMock: vi.fn(),
@@ -19,7 +21,10 @@ vi.mock('../config/database', () => ({
   db: { query: vi.fn() },
   redis: { get: vi.fn().mockResolvedValue(null), set: vi.fn(), setex: vi.fn(), exists: vi.fn().mockResolvedValue(0), incr: vi.fn().mockResolvedValue(1), expire: vi.fn() },
 }))
-vi.mock('../services/creations/publish', () => ({ publishCreation: publishMock, afterPublish: afterMock, releaseHeldCreation: releaseMock }))
+vi.mock('../services/creations/publish', () => ({ publishCreation: publishMock, afterPublish: afterMock, releaseHeldCreation: releaseMock, applyPublishedEdit: applyMock, advanceOnAuthorPost: advanceMock }))
+vi.mock('../models/thread', () => ({ findById: vi.fn().mockResolvedValue({ id: 'th-1', author_id: 'lea', is_locked: false }), create: vi.fn(), remove: vi.fn() }))
+vi.mock('../models/post', () => ({ create: vi.fn().mockResolvedValue({ id: 'p-new' }), updateContent: vi.fn() }))
+vi.mock('../models/reputation', () => ({ awardPoints: vi.fn(), REPUTATION: { THREAD: 10, REPLY: 2 } }))
 vi.mock('../models/notification', () => ({ create: notifMock, getUnreadCount: vi.fn().mockResolvedValue(1) }))
 vi.mock('../services/octoguard/logger', () => ({ logOctoGuardAction: vi.fn() }))
 vi.mock('../services/webhooks/announce', () => ({ announceThread: vi.fn() }))
@@ -48,6 +53,8 @@ beforeEach(() => {
   publishMock.mockResolvedValue({ thread_id: 'th-new', slug: 'cartouche-55555555', title: 'Cartouche', author_id: 'lea' })
   afterMock.mockResolvedValue(undefined)
   releaseMock.mockResolvedValue(undefined)
+  applyMock.mockResolvedValue({ id: FICHE, thread_id: 'th-1' })
+  advanceMock.mockResolvedValue(undefined)
   vi.mocked(db.query).mockImplementation((async (sql: string, params: unknown[] = []) => {
     const s = sql.replace(/\s+/g, ' ').trim()
     calls.push({ sql: s, params })
@@ -121,5 +128,48 @@ describe('refuser, laisser expirer : la fiche redevient un brouillon', () => {
   it('le retour en brouillon échoue : le refus reste acquis (jamais d’exception)', async () => {
     releaseMock.mockRejectedValueOnce(new Error('db down'))
     expect(await refuseHeld(HELD, who)).toMatchObject({ ok: true })
+  })
+})
+
+describe('une MODIFICATION de fiche publiée retenue (lot C2a-2)', () => {
+  const VALUES = { type_key: 'jeu', type_label: 'Un jeu', title: 'Cartouche II', try_url: 'https://lea.itch.io/c' }
+  const heldEdit = () => ({ ...heldCreation(), kind: 'creation_edit', category_id: null, thread_id: 'th-1', payload: { title: 'Cartouche II', content: '<p>Cartouche II</p>', creation_id: FICHE, values: VALUES } })
+
+  it('approuver applique les valeurs retenues, pour l’auteur de la retenue, par la fonction tout-ou-rien', async () => {
+    st.held = heldEdit()
+    expect(await approveHeld(HELD, who)).toMatchObject({ ok: true, published_id: FICHE })
+    expect(applyMock).toHaveBeenCalledWith(FICHE, 'lea', VALUES)
+    expect(publishMock).not.toHaveBeenCalled()
+  })
+  it('rien appliqué (fiche supprimée ou plus publiée) : la retenue repasse en attente', async () => {
+    st.held = heldEdit(); applyMock.mockResolvedValueOnce(null)
+    expect(await approveHeld(HELD, who)).toEqual({ ok: false, code: 'PUBLISH_FAILED' })
+  })
+  it('refuser ou expirer : la version en ligne reste, la fiche n’est PAS remise en brouillon', async () => {
+    st.held = heldEdit()
+    await refuseHeld(HELD, who)
+    st.held = heldEdit(); st.claimable = true
+    await expireHeld()
+    expect(releaseMock).not.toHaveBeenCalled()
+    expect(applyMock).not.toHaveBeenCalled()
+  })
+  it('la notification mène au sujet lié', async () => {
+    st.held = heldEdit()
+    await approveHeld(HELD, who)
+    await new Promise(r => setTimeout(r, 10))
+    expect(notifMock).toHaveBeenCalledWith(expect.objectContaining({ type: 'held_approved', thread_id: 'th-1', meta: expect.objectContaining({ kind: 'creation_edit' }) }))
+  })
+})
+
+describe('une réponse retenue puis approuvée fait remonter la fiche de son auteur (lot C2a-2)', () => {
+  it('comme une réponse publiée directement', async () => {
+    st.held = { ...heldCreation(), kind: 'post', category_id: null, thread_id: 'th-1', payload: { content: '<p>Nouvelle démo !</p>' } }
+    expect(await approveHeld(HELD, who)).toMatchObject({ ok: true })
+    expect(advanceMock).toHaveBeenCalledWith('th-1', 'lea')
+  })
+  it('la remontée échoue : la réponse reste publiée', async () => {
+    advanceMock.mockRejectedValueOnce(new Error('db'))
+    st.held = { ...heldCreation(), kind: 'post', category_id: null, thread_id: 'th-1', payload: { content: '<p>x</p>' } }
+    expect(await approveHeld(HELD, who)).toMatchObject({ ok: true, published_id: 'p-new' })
   })
 })

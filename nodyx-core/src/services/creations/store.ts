@@ -33,13 +33,13 @@ export async function saveConfig(q: Query, config: CreationsConfig, userId: stri
 // ── Fiches ────────────────────────────────────────────────────────────────────
 
 /** Les colonnes écrites par un brouillon, dans l'ordre des paramètres. */
-const DRAFT_COLUMNS = [
+export const DRAFT_COLUMNS = [
   'type_key', 'type_label', 'title', 'pitch', 'status', 'tool', 'studio',
   'cover_url', 'screenshots', 'video_url', 'try_url', 'steam_url', 'channel_url', 'links',
   'needs', 'need_other', 'terms', 'extra',
 ] as const
 
-function draftParams(v: DraftValues): unknown[] {
+export function draftParams(v: DraftValues): unknown[] {
   return DRAFT_COLUMNS.map(c => (c === 'links' || c === 'extra' ? JSON.stringify(v[c]) : v[c]))
 }
 

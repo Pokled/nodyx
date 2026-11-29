@@ -25,6 +25,7 @@ import { charterGate, charterRefusal, teamCharterBlocks, TEAM_UNSIGNED } from '.
 import { moderateText, textForModeration, blockedBody, heldBody } from '../services/octoguard/moderate'
 import { holdContent, holdRefusal } from '../services/octoguard/held'
 import { fileAutoReport } from '../services/octoguard/autoReport'
+import { advanceOnAuthorPost } from '../services/creations/publish'
 import { announceThread } from '../services/webhooks/announce'
 
 // Un titre de fil est du texte brut, jamais du HTML : checkHtmlContent() ne fait
@@ -453,6 +454,8 @@ app.get('/threads', {
     })
     if (ogPost.report) void fileAutoReport({ targetType: 'post', targetId: post.id, ruleName: ogPost.report.rule_name, excerpt: ogPost.report.excerpt })
     bumpThreadsCache()
+    // L'auteur d'une fiche création répond dans son sujet lié : la fiche remonte (lot C2a-2, 24 h au plus une fois ; ne lève jamais)
+    void advanceOnAuthorPost(resolvedThreadId, userId)
     // Réputation : répondre = +2
     await awardPoints(userId, REPUTATION.REPLY)
 
