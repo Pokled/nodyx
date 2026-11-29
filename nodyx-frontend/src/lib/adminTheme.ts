@@ -24,6 +24,7 @@ export const ADMIN_THEMED_ROUTES: readonly string[] = [
 	'/admin/octoguard/charter',
 	// Intégrations : les webhooks de la communauté (D38-D39)
 	'/admin/webhooks',
+	'/admin/creations',
 ]
 
 // Sous-pages dynamiques déjà migrées (fiche d'un membre : /admin/members/<id>)
