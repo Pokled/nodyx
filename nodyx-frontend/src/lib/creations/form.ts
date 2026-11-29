@@ -12,7 +12,7 @@ export const MAX_LINKS = 8
 
 /** Ce que le cœur envoie au formulaire (GET /creations/config). */
 export interface PublicConfig {
-	types: { key: string; name: string; icon: string; needs_tool: boolean }[]
+	types: { key: string; name: string; short?: string; icon: string; needs_tool: boolean }[]
 	tools: { quick: string[]; all: string[]; free: boolean }
 	needs: { families: { name: string; items: string[]; terms: boolean }[]; other: boolean }
 	fields: { id: string; name: string; multi: boolean; options: string[]; types: string[]; allow_add: boolean }[]
