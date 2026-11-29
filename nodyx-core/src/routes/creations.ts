@@ -26,7 +26,7 @@ import { requireModule } from '../middleware/requireModule'
 import { charterGate, charterRefusal } from '../services/charter'
 import { ConfigError, publicConfig, validateConfig } from '../services/creations/config'
 import { FicheError, STATUSES, validateDraft, inputFromRow, type CreationStatus } from '../services/creations/fiche'
-import { moderationTexts, reviewHtml, publishCreation, afterPublish, releaseHeldCreation } from '../services/creations/publish'
+import { moderationTexts, reviewHtml, publishCreation, afterPublish, releaseHeldCreation, applyPublishedEdit, hasPendingEdit } from '../services/creations/publish'
 import { moderateText, blockedBody, heldBody } from '../services/octoguard/moderate'
 import { holdContent, holdRefusal } from '../services/octoguard/held'
 import { fileAutoReport } from '../services/octoguard/autoReport'
@@ -158,13 +158,45 @@ export default async function creationsRoutes(app: FastifyInstance) {
     if (await isBanned(communityId, userId)) return reply.code(403).send({ error: 'You are banned from this community', code: 'BANNED' })
     if (!(await charterGate(userId)).allow) return reply.code(403).send(charterRefusal)
 
+    const row = await Store.getOwned(q, communityId, id, userId)
+    if (!row) return notFound(reply)
+    if (row.state === 'held') return reply.code(409).send({ error: 'Under review', code: 'CREATION_UNDER_REVIEW' })
+    if (row.state !== 'draft' && row.state !== 'published') return notFound(reply)
+
     let values
     try { values = validateDraft(request.body, await Store.loadConfig(q)) } catch (e) { return ficheError(reply, e) }
-    const updated = await Store.updateDraft(q, id, userId, values)
-    return updated ? reply.send({ creation: updated }) : notFound(reply)
+
+    // Un brouillon : privé, enregistré tel quel
+    if (row.state === 'draft') {
+      const updated = await Store.updateDraft(q, id, userId, values)
+      return updated ? reply.send({ creation: updated }) : notFound(reply)
+    }
+
+    // Une fiche PUBLIÉE (lot C2a-2) : ce qui change devient public, donc les mêmes contrôles
+    // que publier. Retenue : la version en ligne RESTE, la nouvelle attend l'équipe. Une seule
+    // modification en attente à la fois (approuver l'ancienne après la nouvelle ramènerait la
+    // fiche en arrière).
+    const mute = await globalMute(userId)
+    if (mute) return reply.code(403).send(mute)
+    if (await hasPendingEdit(id)) return reply.code(409).send({ error: 'An edit is already under review', code: 'CREATION_EDIT_UNDER_REVIEW' })
+
+    const verdict = await moderateText(userId, 'forum', moderationTexts(values))
+    if (verdict.blocked) return reply.code(422).send(blockedBody(verdict))
+    if (verdict.hold) {
+      const held = await holdContent({
+        kind: 'creation_edit', authorId: userId, threadId: (row.thread_id as string | null) ?? null,
+        payload: { title: values.title, content: reviewHtml(values), creation_id: id, values }, rule: verdict.hold,
+      })
+      return held.ok ? reply.code(202).send(heldBody(held.row)) : reply.code(422).send(holdRefusal(held.code))
+    }
+    const done = await applyPublishedEdit(id, userId, values)
+    if (!done) return notFound(reply)
+    if (verdict.report && done.thread_id) void fileAutoReport({ targetType: 'thread', targetId: done.thread_id, ruleName: verdict.report.rule_name, excerpt: verdict.report.excerpt })
+    return reply.send({ creation: { id, slug: row.slug } })
   })
 
-  // Supprimer SA fiche, brouillon ou publiée (le sujet lié reste). Pas pendant une relecture.
+  // Supprimer SA fiche, brouillon ou publiée (le sujet lié reste). Pas pendant une relecture
+  // (ni de la fiche, ni d'une modification : on ne fait pas disparaître ce que l'équipe relit).
   app.delete('/:id', { preHandler: [rateLimit, requireAuth, gate] }, async (request, reply) => {
     const { id } = request.params as { id: string }
     if (!UUID_RE.test(id)) return notFound(reply)
@@ -173,7 +205,7 @@ export default async function creationsRoutes(app: FastifyInstance) {
     if (!communityId) return noCommunity(reply)
     const row = await Store.getOwned(q, communityId, id, userId)
     if (!row) return notFound(reply)
-    if (row.state === 'held') return reply.code(409).send({ error: 'Under review', code: 'CREATION_UNDER_REVIEW' })
+    if (row.state === 'held' || await hasPendingEdit(id)) return reply.code(409).send({ error: 'Under review', code: 'CREATION_UNDER_REVIEW' })
     return (await Store.deleteOwn(q, id, userId)) ? reply.send({ ok: true }) : notFound(reply)
   })
 

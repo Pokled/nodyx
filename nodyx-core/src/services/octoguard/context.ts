@@ -177,7 +177,7 @@ async function heldNearby(h: { id: string; kind: string; channel_id: string | nu
  * par défaut, 30 au plus), s'il en reste, et les autres contenus retenus du même endroit.
  */
 export async function heldContext(heldId: string, win: { before?: number; after?: number } = {}): Promise<ContentContext | null> {
-  const { rows } = await db.query(`SELECT id, kind, author_id, channel_id, thread_id, post_id, created_at FROM octoguard_held WHERE id = $1`, [heldId])
+  const { rows } = await db.query(`SELECT id, kind, author_id, channel_id, thread_id, post_id, payload, created_at FROM octoguard_held WHERE id = $1`, [heldId])
   const h = rows[0]; if (!h) return null
   const nb = clampWin(win.before, HELD_WINDOW.before), na = clampWin(win.after, HELD_WINDOW.after)
   const author = await authorBrief(h.author_id)
@@ -193,6 +193,14 @@ export async function heldContext(heldId: string, win: { before?: number; after?
     if (!p[0]) return { place: 'forum', around: [], current: null, edits: [], author, more_before: false, more_after: false, held_nearby: [] }
     const [w, edits] = await Promise.all([forumWindow(p[0].thread_id, p[0].created_at, h.post_id, nb, na), editsOf('post', h.post_id, h.author_id)])
     return { place: 'forum', around: w.items, current: cut(p[0].content, EDIT_MAX_CHARS), edits, author, more_before: w.more_before, more_after: w.more_after, held_nearby: [] }
+  }
+  if (h.kind === 'creation_edit' && h.payload?.creation_id) {
+    // La fiche telle qu'elle est en ligne, en face de la version proposée (comme une réponse modifiée)
+    const { rows: c } = await db.query(
+      `SELECT title, pitch, studio, tool, need_other, try_url, steam_url, channel_url, video_url, links, extra
+         FROM creations WHERE id = $1`, [h.payload.creation_id])
+    const { reviewHtml } = await import('../creations/publish')
+    return { place: 'forum', around: [], current: c[0] ? cut(reviewHtml(c[0]), EDIT_MAX_CHARS) : null, edits: [], author, more_before: false, more_after: false, held_nearby: [] }
   }
   if (h.kind === 'post' && h.thread_id) return withNearby(await forumWindow(h.thread_id, h.created_at, null, nb, na), 'forum')
   return { place: 'forum', around: [], current: null, edits: [], author, more_before: false, more_after: false, held_nearby: [] }

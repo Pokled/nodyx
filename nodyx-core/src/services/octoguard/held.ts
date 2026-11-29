@@ -34,8 +34,11 @@ export const HELD_MAX_PENDING_PER_AUTHOR = 5
 /** Le texte d'un contenu refusé ou expiré n'est pas gardé : effacé 30 jours après la décision. */
 export const HELD_RETENTION_DAYS = 30
 
-/** creation : une fiche du module Créations (lot C2a). La fiche existe déjà, en état « held » ; payload.creation_id la désigne. */
-export type HeldKind = 'chat' | 'post' | 'thread' | 'post_edit' | 'creation'
+/**
+ * creation : une fiche du module Créations (lot C2a). La fiche existe déjà, en état « held » ; payload.creation_id la désigne.
+ * creation_edit : la modification d'une fiche PUBLIÉE (lot C2a-2). La version en ligne reste ; payload.values porte la nouvelle.
+ */
+export type HeldKind = 'chat' | 'post' | 'thread' | 'post_edit' | 'creation' | 'creation_edit'
 
 export interface HeldPayload {
   content:      string
@@ -43,6 +46,8 @@ export interface HeldPayload {
   reply_to_id?: string | null
   tag_ids?:     string[]
   creation_id?: string
+  /** creation_edit : les valeurs vérifiées de la fiche modifiée, appliquées à l'approbation */
+  values?:      unknown
 }
 
 export interface HoldInput {
@@ -241,6 +246,8 @@ async function publish(h: HeldRow): Promise<string | null> {
     const post = await PostModel.create({ thread_id: h.thread_id, author_id: h.author_id, content: p.content })
     await sideEffect('cache', async () => { await redis.incr('threads:cache:ver') })
     await sideEffect('reputation', () => awardPoints(h.author_id, REPUTATION.REPLY))
+    // Une réponse retenue puis approuvée fait remonter la fiche comme une réponse directe (lot C2a-2)
+    await sideEffect('creation-advance', async () => { const { advanceOnAuthorPost } = await import('../creations/publish'); await advanceOnAuthorPost(h.thread_id!, h.author_id) })
     if (thread.author_id !== h.author_id) {
       await sideEffect('notification', () => NotificationModel.create({ user_id: thread.author_id, type: 'thread_reply', actor_id: h.author_id, thread_id: thread.id, post_id: post.id }))
     }
@@ -269,6 +276,12 @@ async function publish(h: HeldRow): Promise<string | null> {
     if (!done) return null
     await sideEffect('creation', () => afterPublish(done))
     return done.thread_id
+  }
+  if (h.kind === 'creation_edit' && p.creation_id && p.values) {
+    // La modification d'une fiche publiée, avec le titre du sujet lié, tout ou rien ; null = rien appliqué
+    const { applyPublishedEdit } = await import('../creations/publish')
+    const done = await applyPublishedEdit(p.creation_id, h.author_id, p.values as import('../creations/fiche').DraftValues)
+    return done?.id ?? null
   }
   if (h.kind === 'post_edit' && h.post_id) {
     const post = await PostModel.updateContent(h.post_id, p.content, h.author_id)

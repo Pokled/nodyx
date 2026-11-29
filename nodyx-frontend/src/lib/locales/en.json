@@ -8002,5 +8002,6 @@
   "og2.rv_new_creation": "new page",
   "og2.rv_new_creation_titled": "page “{{title}}”",
   "og2.rv_conv_creation": "The page, as the member filled it in (links included)",
-  "og2.rv_question_creation": "Can this page be published?"
+  "og2.rv_question_creation": "Can this page be published?",
+  "og2.rv_kind_creation_edit": "Edit of a page in the creations"
 }
