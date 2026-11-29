@@ -143,6 +143,13 @@ describe('un brouillon n’est visible que de son auteur', () => {
     expect(c.state).toBeUndefined()
     expect(c.removed_reason).toBeUndefined()
   })
+  it('la page d’une fiche reçoit ses compléments (avancées, réponses, autres créations) ; l’auteur compte sa fiche publiée', async () => {
+    fiche = ROW({ state: 'published', thread_id: null })
+    const r = (await app.inject({ method: 'GET', url: '/api/v1/creations/cartouche-22222222' })).json()
+    expect(r).toMatchObject({ advances: [], replies: 0, others: [], author_published: 1 })
+    fiche = ROW({ state: 'draft', thread_id: null })
+    expect((await app.inject({ method: 'GET', url: '/api/v1/creations/cartouche-22222222', headers: as('lea') })).json().author_published).toBe(0)
+  })
   it('retirée par la modération : l’auteur voit le motif, les autres rien', async () => {
     fiche = ROW({ state: 'removed', removed_reason: 'Lien trompeur' })
     expect((await app.inject({ method: 'GET', url: '/api/v1/creations/cartouche-22222222', headers: as('lea') })).json().creation.removed_reason).toBe('Lien trompeur')

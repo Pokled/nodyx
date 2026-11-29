@@ -173,6 +173,85 @@ export async function deleteOwn(q: Query, id: string, authorId: string): Promise
   return rows.length > 0
 }
 
+// ── La page d'une fiche : ce qui l'accompagne (lot C2b-2) ──────────────────────
+
+/**
+ * Un message du forum (HTML nettoyé) réduit à un extrait de texte brut. Jamais de balise en sortie.
+ *
+ * Lecture en UN passage, sans expression régulière sur les balises : `/<[^>]*>/g` sur un message
+ * hostile (des milliers de « < » jamais fermés) reparcourt la fin du texte à chaque « < » et
+ * bloque le cœur (211 s mesurées sur 500 Ko, gotcha « regex à retour arrière »). Ici, chaque
+ * caractère est lu une fois : dès qu'il n'y a plus de « > » plus loin, le reste est du texte.
+ */
+export function excerptOf(html: string, max = 220): string {
+  const src = String(html ?? '')
+  let out = ''
+  let i = 0
+  while (i < src.length) {
+    const lt = src.indexOf('<', i)
+    if (lt === -1) { out += src.slice(i); break }
+    out += src.slice(i, lt)
+    const gt = src.indexOf('>', lt + 1)
+    if (gt === -1) { out += src.slice(lt); break }   // plus aucune balise fermée plus loin : texte
+    out += ' '                                       // une balise sépare deux mots
+    i = gt + 1
+    if (out.length > max * 8) break                  // assez de texte pour l'extrait
+  }
+  const txt = out
+    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ').trim()
+  return txt.length > max ? txt.slice(0, max - 1).trimEnd() + '…' : txt
+}
+
+export interface FicheExtras {
+  /** Les derniers messages de l'auteur dans le sujet lié (hors message d'ouverture), le plus récent d'abord */
+  advances: { excerpt: string; created_at: string }[]
+  /** Réponses du sujet lié (hors message d'ouverture) */
+  replies: number
+  /** Ses autres créations publiées (3 au plus) */
+  others: { slug: string; title: string; type_label: string; cover_url: string }[]
+  /** Combien de créations publiées a cet auteur sur l'instance */
+  author_published: number
+}
+
+/** Ce qui accompagne une fiche sur sa page. Trois requêtes indexées, en parallèle. */
+export async function ficheExtras(q: Query, communityId: string, row: { id: string; author_id: string; thread_id: string | null }): Promise<FicheExtras> {
+  const [adv, rep, oth] = await Promise.all([
+    row.thread_id
+      ? q(
+          `SELECT p.content, p.created_at FROM posts p
+            WHERE p.thread_id = $1 AND p.author_id = $2
+              AND p.id <> (SELECT id FROM posts WHERE thread_id = $1 ORDER BY created_at ASC, id ASC LIMIT 1)
+            ORDER BY p.created_at DESC
+            LIMIT 2`,
+          [row.thread_id, row.author_id],
+        )
+      : Promise.resolve({ rows: [] as unknown[] }),
+    row.thread_id
+      ? q(`SELECT GREATEST(COUNT(*) - 1, 0)::int AS n FROM posts WHERE thread_id = $1`, [row.thread_id])
+      : Promise.resolve({ rows: [{ n: 0 }] as unknown[] }),
+    q(
+      `SELECT slug, title, type_label, cover_url, COUNT(*) OVER ()::int AS total
+         FROM creations
+        WHERE community_id = $1 AND author_id = $2 AND state = 'published' AND id <> $3
+        ORDER BY advanced_at DESC
+        LIMIT 3`,
+      [communityId, row.author_id, row.id],
+    ),
+  ])
+  const others = oth.rows as { slug: string; title: string; type_label: string; cover_url: string; total: number }[]
+  return {
+    advances: (adv.rows as { content: string; created_at: string | Date }[]).map(r => ({
+      excerpt: excerptOf(r.content),
+      created_at: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at),
+    })).filter(a => a.excerpt),
+    replies: Number((rep.rows[0] as { n?: number } | undefined)?.n) || 0,
+    others: others.map(({ total: _t, ...o }) => o),
+    // Les autres + celle-ci si elle est publiée (le total des « autres » vient de la fenêtre, avant la limite de 3)
+    author_published: (others[0]?.total ?? 0),
+  }
+}
+
 // ── La liste publique ─────────────────────────────────────────────────────────
 
 export const PAGE_SIZE = 24

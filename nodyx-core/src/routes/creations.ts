@@ -128,7 +128,10 @@ export default async function creationsRoutes(app: FastifyInstance) {
     if (!row) return notFound(reply)
     const isAuthor = !!request.user && row.author_id === request.user.userId
     if (row.state !== 'published' && !isAuthor) return notFound(reply)
-    return reply.send({ creation: ficheView(row, isAuthor) })
+    // Ce qui accompagne la fiche sur sa page (lot C2b-2) : avancées, réponses, autres créations
+    const extras = await Store.ficheExtras(q, communityId, { id: row.id as string, author_id: row.author_id as string, thread_id: (row.thread_id as string | null) ?? null })
+    extras.author_published += row.state === 'published' ? 1 : 0
+    return reply.send({ creation: ficheView(row, isAuthor), ...extras })
   })
 
   app.post('/', { preHandler: [rateLimit, requireAuth, gate] }, async (request, reply) => {
