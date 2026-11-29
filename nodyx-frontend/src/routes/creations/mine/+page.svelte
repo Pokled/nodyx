@@ -6,6 +6,7 @@
 	let { data } = $props()
 	const tFn = $derived($t)
 	type Item = Record<string, any>
+	const items = $derived(data.items as Item[])
 	const badge = (c: Item) => (c.state === 'draft' ? tFn('cre.l.badge_draft') : c.state === 'held' ? tFn('cre.l.badge_held') : c.state === 'removed' ? tFn('cre.l.badge_removed') : '')
 	const href = (c: Item) => (c.state === 'draft' ? `/creations/edit/${encodeURIComponent(c.id)}` : `/creations/${encodeURIComponent(c.slug)}`)
 </script>
@@ -17,9 +18,9 @@
 		<div><h1>{tFn('cre.l.mine')}</h1><p>{tFn('cre.l.mine_intro')}</p></div>
 		<div class="cl-act"><a class="cl-btn" href="/creations">{tFn('cre.l.all_creations')}</a><a class="cl-btn cl-btn-p" href="/creations/new">{tFn('cre.page_new')}</a></div>
 	</div>
-	{#if data.items.length}
+	{#if items.length}
 		<div class="cl-grille">
-			{#each data.items as c (c.id)}
+			{#each items as c (c.id)}
 				<CreationTile href={href(c)} title={c.title} pitch={c.pitch} status={c.status} cover={c.cover_url} by={c.type_label} badge={badge(c)} />
 			{/each}
 		</div>
