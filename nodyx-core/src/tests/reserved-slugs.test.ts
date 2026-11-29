@@ -29,6 +29,11 @@ describe('slugs réservés : ce qui doit être refusé', () => {
     }
   })
 
+  it('refuse « labo », le terrain d’essai aux membres inventés (jamais dans l’annuaire)', () => {
+    expect(isReservedSlug('labo')).toBe(true)
+    expect(isReservedSlug('LABO')).toBe(true)
+  })
+
   it('refuse le relais et ses portes', () => {
     // `relay` et `relay6` portent des enregistrements DNS explicites, et
     // `tunnel` portera l'endpoint WebSocket. Il est réservé AVANT d'exister :
