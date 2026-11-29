@@ -29,6 +29,10 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'code', 'demo', 'extensions', 'library', 'olympus', 'signet',
   'sleemstudio', 'start', 'vieuxlooters',
 
+  // Le terrain d'essai (29/11/2026) : une copie de Polygone peuplée de membres inventés, qui ne
+  // doit JAMAIS apparaître dans l'annuaire public sous ce nom. Réservé avant sa création.
+  'labo',
+
   // Le relais et ses portes. `tunnel` est réservé AVANT que l'endpoint
   // n'existe : le contraire serait une course.
   'relay', 'relay6', 'tunnel',
