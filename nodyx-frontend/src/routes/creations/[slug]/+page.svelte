@@ -89,7 +89,7 @@
 	{:else if data.isAuthor && f.state === 'held'}
 		<div class="fc-bandeau fc-relecture" role="status"><p><b>{tFn('cre.f.held')}</b> {tFn('cre.f.held_help')}</p></div>
 	{:else if data.isAuthor && f.state === 'removed'}
-		<div class="fc-bandeau fc-relecture" role="status"><p><b>{tFn('cre.f.removed')}</b> {f.removed_reason ? `« ${f.removed_reason} »` : ''}</p></div>
+		<div class="fc-bandeau fc-relecture" role="status"><p><b>{tFn('cre.f.removed')}</b> {f.removed_category ? tFn(`report.cat_${f.removed_category}`) : ''}{f.removed_reason ? ` : « ${f.removed_reason} »` : ''}</p></div>
 	{/if}
 	{#if notice}<p class="fc-notice" role="status">{notice}</p>{/if}
 
@@ -97,6 +97,7 @@
 		<div class="fc-couv">
 			{#if f.cover_url}<img src={thumb(f.cover_url, 1200)} alt="" />{:else}<span class="fc-vide" aria-hidden="true"></span>{/if}
 			<span class="fc-etat fc-{status}">{tFn(`cre.status.${status}`)}</span>
+			{#if f.featured_at}<span class="fc-une">{tFn('cre.f.featured')}</span>{/if}
 		</div>
 		<div class="fc-tete">
 			<h1>{f.title}</h1>
@@ -246,6 +247,7 @@
 	.fc-couv img { width: 100%; height: 100%; object-fit: cover; display: block; }
 	.fc-vide { position: absolute; inset: 0; background: repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in oklab, var(--nx-text) 6%, transparent) 14px 28px); }
 	.fc-etat { position: absolute; top: 14px; left: 14px; font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #fff; color: #171a21; }
+	.fc-une { position: absolute; top: 14px; right: calc(14px + var(--nx-coupe, 0px)); font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--nx-header-accent); color: var(--nx-on-accent, #fff); }
 	.fc-demo { background: #e3f3ea; color: #0f5a37; }
 	.fc-released { background: #e7eefb; color: #1846a8; }
 	.fc-dev { background: #fbf1dc; color: #6e4800; }

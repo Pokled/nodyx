@@ -108,6 +108,7 @@
 	<header class="ca-tete">
 		<h1>{tFn('cre.a.title')}</h1>
 		<p>{tFn('cre.a.intro')}</p>
+		<p><a class="ca-lien" href="/admin/creations/fiches">{tFn('cre.a.manage')}</a></p>
 	</header>
 
 	{#if data.failed || !c}
