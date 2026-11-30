@@ -40,6 +40,8 @@
 		moderation_warning: '!',
 		held_approved: '✓',
 		held_refused: '×',
+		creation_removed: '×',
+		creation_restored: '✓',
 		ladder_pending: '⚖',
 		ladder_expired: '⚖',
 		ladder_engine_alert: '⚖',
@@ -59,6 +61,7 @@
 		moderation_warning: tFn('notifications.moderation_warning_label'),
 		held_approved: tFn('notifications.held_approved_label'),
 		held_refused: tFn('notifications.held_refused_label'),
+		creation_restored: tFn('notifications.creation_restored_label', { title: '' }),
 	});
 
 	// Les étiquettes qui nomment quelqu'un (le barème) ou dépendent d'un motif
@@ -67,6 +70,9 @@
 		if (n.type === 'ladder_expired') return tFn('notifications.ladder_expired_label', { name: n.meta?.username ?? '' })
 		if (n.type === 'ladder_engine_alert') return tFn('notifications.ladder_engine_alert_label', { name: n.meta?.username ?? '' })
 		if (n.type === 'moderation_warning' && !n.meta?.reason) return tFn('notifications.moderation_warning_plain')
+		// Lot C4b : une fiche création retirée (motif de la liste fermée) ou remise en ligne
+		if (n.type === 'creation_removed') return tFn('notifications.creation_removed_label', { title: n.meta?.title ?? '', reason: n.meta?.category ? tFn(`report.cat_${n.meta.category}`) : '' })
+		if (n.type === 'creation_restored') return tFn('notifications.creation_restored_label', { title: n.meta?.title ?? '' })
 		// Lot 8 : une valeur du cœur, la phrase se construit ici
 		if (n.type === 'webhook_paused') return tFn('notifications.webhook_paused_label', { name: n.meta?.name ?? '' })
 		// Bouclier anti-raid (lot 6) : levé par quelqu'un, levé tout seul, ou proposé
@@ -196,6 +202,9 @@
 							{#if (notif.type === 'held_approved' || notif.type === 'held_refused') && notif.meta?.excerpt}
 								<span class="block mt-1 text-[var(--nx-text)]">« {notif.meta.excerpt} »</span>
 							{/if}
+							{#if notif.type === 'creation_removed' && notif.meta?.reason}
+								<span class="block mt-1 text-[var(--nx-text)]">« {notif.meta.reason} »</span>
+							{/if}
 							{#if notif.type === 'moderation_warning' && notif.meta?.reason}
 								<span class="block mt-1 text-[var(--nx-text)]">« {notif.meta.reason} »</span>
 							{/if}
@@ -227,6 +236,12 @@
 							<a href={notif.meta?.warn_id ? `/settings/sanctions?decision=${notif.meta.warn_id}&contest=1` : '/settings/sanctions'}
 								title={tFn('notifications.contest_hint')}
 								class="text-xs px-2 py-1 rounded-md border border-[var(--nx-border)] text-[var(--nx-text)] hover:border-[var(--nx-text-muted)]">{tFn('notifications.contest')}</a>
+						{/if}
+						{#if notif.type === 'creation_removed'}
+							<a href="/creations/mine" class="text-xs text-[var(--nx-header-accent)] hover:text-[var(--nx-header-accent)]">{tFn('notifications.open_creations')}</a>
+						{/if}
+						{#if notif.type === 'creation_restored' && notif.meta?.slug}
+							<a href="/creations/{encodeURIComponent(notif.meta.slug)}" class="text-xs text-[var(--nx-header-accent)] hover:text-[var(--nx-header-accent)]">{tFn('notifications.open_creation')}</a>
 						{/if}
 						{#if notif.type === 'webhook_paused'}
 							<a href="/admin/webhooks" class="text-xs text-[var(--nx-header-accent)] hover:text-[var(--nx-header-accent)]">{tFn('notifications.open_webhooks')}</a>

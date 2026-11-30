@@ -47,7 +47,7 @@ export function draftParams(v: DraftValues): unknown[] {
 const FICHE_SELECT = `
   c.id, c.slug, c.type_key, c.type_label, c.title, c.pitch, c.status, c.tool, c.studio,
   c.cover_url, c.screenshots, c.video_url, c.try_url, c.steam_url, c.channel_url, c.links,
-  c.needs, c.need_other, c.terms, c.extra, c.state, c.removed_reason, c.thread_id,
+  c.needs, c.need_other, c.terms, c.extra, c.state, c.removed_reason, c.removed_category, c.thread_id,
   c.published_at, c.advanced_at, c.featured_at, c.created_at, c.updated_at,
   c.author_id, u.username AS author_username, u.avatar AS author_avatar`
 
@@ -250,6 +250,71 @@ export async function ficheExtras(q: Query, communityId: string, row: { id: stri
     // Les autres + celle-ci si elle est publiée (le total des « autres » vient de la fenêtre, avant la limite de 3)
     author_published: (others[0]?.total ?? 0),
   }
+}
+
+// ── L'équipe : retirer, remettre, la création de la semaine (lot C4b) ─────────
+
+export const REMOVAL_CATEGORIES = ['spam', 'harassment', 'hate', 'illegal', 'other'] as const
+
+/** Les fiches pour l'équipe : publiées ou retirées, les plus récemment touchées d'abord (100 au plus). */
+export async function listForStaff(q: Query, communityId: string, state: 'published' | 'removed'): Promise<unknown[]> {
+  const { rows } = await q(
+    `SELECT c.id, c.slug, c.title, c.type_label, c.status, c.state, c.cover_url, c.removed_category, c.removed_reason,
+            c.featured_at, c.published_at, c.updated_at, c.author_id, u.username AS author_username
+       FROM creations c JOIN users u ON u.id = c.author_id
+      WHERE c.community_id = $1 AND c.state = $2
+      ORDER BY c.updated_at DESC
+      LIMIT 100`,
+    [communityId, state],
+  )
+  return rows
+}
+
+/** Une fiche de la communauté, pour une décision de l'équipe (l'auteur, l'état, le titre). */
+export async function getForStaff(q: Query, communityId: string, id: string): Promise<{ id: string; slug: string; title: string; state: string; author_id: string } | null> {
+  const { rows } = await q(`SELECT id, slug, title, state, author_id FROM creations WHERE community_id = $1 AND id = $2`, [communityId, id])
+  return (rows[0] as { id: string; slug: string; title: string; state: string; author_id: string } | undefined) ?? null
+}
+
+/** Retire une fiche PUBLIÉE (motif de la liste fermée, précision facultative). Elle cesse d'être la création de la semaine. */
+export async function removeCreation(q: Query, id: string, category: string, note: string): Promise<boolean> {
+  const { rows } = await q(
+    `UPDATE creations SET state = 'removed', removed_category = $2, removed_reason = $3, featured_at = NULL, updated_at = NOW()
+      WHERE id = $1 AND state = 'published' RETURNING id`,
+    [id, category, note],
+  )
+  return rows.length > 0
+}
+
+/** Remet en ligne une fiche retirée (la décision se défait en un clic). */
+export async function restoreCreation(q: Query, id: string): Promise<boolean> {
+  const { rows } = await q(
+    `UPDATE creations SET state = 'published', removed_category = '', removed_reason = '', updated_at = NOW()
+      WHERE id = $1 AND state = 'removed' RETURNING id`,
+    [id],
+  )
+  return rows.length > 0
+}
+
+/**
+ * La création de la semaine : une seule à la fois. `on` : celle-ci le devient et la précédente
+ * cesse de l'être, dans la même requête (rien ne change si la fiche n'est pas publiée). Sinon :
+ * elle cesse de l'être.
+ */
+export async function featureCreation(q: Query, communityId: string, id: string, on: boolean): Promise<boolean> {
+  if (!on) {
+    const { rows } = await q(`UPDATE creations SET featured_at = NULL WHERE community_id = $1 AND id = $2 AND featured_at IS NOT NULL RETURNING id`, [communityId, id])
+    return rows.length > 0
+  }
+  const { rows } = await q(
+    `UPDATE creations SET featured_at = CASE WHEN id = $2 THEN NOW() ELSE NULL END
+      WHERE community_id = $1
+        AND (id = $2 OR featured_at IS NOT NULL)
+        AND EXISTS (SELECT 1 FROM creations t WHERE t.id = $2 AND t.community_id = $1 AND t.state = 'published')
+      RETURNING id, featured_at`,
+    [communityId, id],
+  )
+  return (rows as { id: string; featured_at: unknown }[]).some(r => r.id === id && r.featured_at)
 }
 
 // ── La liste publique ─────────────────────────────────────────────────────────

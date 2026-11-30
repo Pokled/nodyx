@@ -33,6 +33,9 @@ import { fileAutoReport } from '../services/octoguard/autoReport'
 import { isUserMuted } from '../services/octoguard/mutes'
 import * as Store from '../services/creations/store'
 import { logAction } from './admin'
+import { requirePermission } from '../middleware/permissions'
+import { getInstanceAccess, outranks, rankOf } from '../services/permissions'
+import * as NotificationModel from '../models/notification'
 
 const q: Store.Query = (sql, params) => db.query(sql, params)
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -49,11 +52,11 @@ function ficheError(reply: FastifyReply, e: unknown) {
 
 /** Ce qui sort d'une fiche : jamais l'identifiant de compte de l'auteur ; état et motif pour l'auteur seulement. */
 export function ficheView(row: Record<string, unknown>, forAuthor: boolean): Record<string, unknown> {
-  const { author_id: _a, author_username, author_avatar, state, removed_reason, ...rest } = row
+  const { author_id: _a, author_username, author_avatar, state, removed_reason, removed_category, ...rest } = row
   return {
     ...rest,
     author: { username: author_username, avatar: author_avatar ?? null },
-    ...(forAuthor ? { state, removed_reason } : {}),
+    ...(forAuthor ? { state, removed_reason, removed_category } : {}),
   }
 }
 
@@ -305,5 +308,66 @@ export async function creationsAdminRoutes(app: FastifyInstance) {
     await Store.saveConfig(q, config, userId)
     void logAction(userId, 'creations_config', 'module', 'creations', 'creations', { types: config.types.length, fields: config.fields.length }).catch(() => {})
     return reply.send({ config })
+  })
+
+  // ── L'équipe : les fiches, retirer, remettre, la création de la semaine (lot C4b) ──
+  // Permission « modérer le contenu », comme les sujets du forum. On ne juge pas un pair : un
+  // modérateur ne retire pas la fiche d'un membre de rang égal ou supérieur (comme la file OctoGuard).
+  const mod = requirePermission('moderate_content')
+
+  app.get('/list', { preHandler: [rateLimit, mod] }, async (request, reply) => {
+    const communityId = await getInstanceCommunityId()
+    if (!communityId) return noCommunity(reply)
+    const state = (request.query as { state?: string }).state === 'removed' ? 'removed' : 'published'
+    const rows = await Store.listForStaff(q, communityId, state) as Record<string, unknown>[]
+    return reply.send({ creations: rows.map(({ author_id: _a, author_username, ...r }) => ({ ...r, author: { username: author_username } })) })
+  })
+
+  async function staffTarget(request: { params: unknown; user?: { userId: string }; access?: unknown }, reply: FastifyReply) {
+    const { id } = request.params as { id: string }
+    if (!UUID_RE.test(id)) { notFound(reply); return null }
+    const communityId = await getInstanceCommunityId()
+    if (!communityId) { noCommunity(reply); return null }
+    const fiche = await Store.getForStaff(q, communityId, id)
+    if (!fiche) { notFound(reply); return null }
+    const access = await getInstanceAccess(request.user!.userId)
+    // Sa propre fiche : seul un admin y touche. Sinon un modérateur remettrait en ligne la fiche
+    // qu'un admin lui a retirée, ou se mettrait lui-même à la une.
+    if (fiche.author_id === request.user!.userId && access.rank < rankOf('admin')) { reply.code(403).send({ error: 'Only an admin can act on their own page', code: 'CREATION_OWN_PAGE' }); return null }
+    if (fiche.author_id !== request.user!.userId && access.rank < rankOf('admin')) {
+      const author = await getInstanceAccess(fiche.author_id)
+      if (!outranks(access, author.role)) { reply.code(403).send({ error: 'Cannot act on a member of equal or higher rank', code: 'RANK_TOO_LOW' }); return null }
+    }
+    return { communityId, fiche }
+  }
+
+  app.post('/:id/remove', { preHandler: [rateLimit, mod] }, async (request, reply) => {
+    const b = (request.body ?? {}) as { category?: unknown; note?: unknown }
+    if (typeof b.category !== 'string' || !(Store.REMOVAL_CATEGORIES as readonly string[]).includes(b.category)) {
+      return reply.code(400).send({ error: 'A reason from the list is required', code: 'CREATION_REMOVAL_REASON' })
+    }
+    const note = typeof b.note === 'string' ? b.note.replace(/\s+/g, ' ').trim() : ''
+    if (note.length > 200) return reply.code(400).send({ error: 'Note too long', code: 'CREATION_REMOVAL_NOTE_TOO_LONG' })
+    const t = await staffTarget(request, reply); if (!t) return
+    if (!(await Store.removeCreation(q, t.fiche.id, b.category, note))) return reply.code(409).send({ error: 'Only a published page can be removed', code: 'CREATION_NOT_PUBLISHED' })
+    void logAction(request.user!.userId, 'creation_removed', 'creation', t.fiche.id, t.fiche.title, { category: b.category, note }).catch(() => {})
+    void NotificationModel.create({ user_id: t.fiche.author_id, type: 'creation_removed', meta: { title: t.fiche.title, category: b.category, ...(note ? { reason: note } : {}) } }).catch(() => {})
+    return reply.send({ ok: true })
+  })
+
+  app.post('/:id/restore', { preHandler: [rateLimit, mod] }, async (request, reply) => {
+    const t = await staffTarget(request, reply); if (!t) return
+    if (!(await Store.restoreCreation(q, t.fiche.id))) return reply.code(409).send({ error: 'This page is not removed', code: 'CREATION_NOT_REMOVED' })
+    void logAction(request.user!.userId, 'creation_restored', 'creation', t.fiche.id, t.fiche.title, {}).catch(() => {})
+    void NotificationModel.create({ user_id: t.fiche.author_id, type: 'creation_restored', meta: { title: t.fiche.title, slug: t.fiche.slug } }).catch(() => {})
+    return reply.send({ ok: true })
+  })
+
+  app.post('/:id/feature', { preHandler: [rateLimit, mod] }, async (request, reply) => {
+    const on = (request.body as { on?: unknown } | null)?.on === true
+    const t = await staffTarget(request, reply); if (!t) return
+    if (!(await Store.featureCreation(q, t.communityId, t.fiche.id, on)) && on) return reply.code(409).send({ error: 'Only a published page can be featured', code: 'CREATION_NOT_PUBLISHED' })
+    void logAction(request.user!.userId, on ? 'creation_featured' : 'creation_unfeatured', 'creation', t.fiche.id, t.fiche.title, {}).catch(() => {})
+    return reply.send({ ok: true, featured: on })
   })
 }
