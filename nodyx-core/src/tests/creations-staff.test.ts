@@ -88,6 +88,16 @@ describe('retirer une fiche', () => {
     expect((await a.inject({ method: 'POST', url: `/api/v1/admin/creations/${ID}/remove`, headers: as('mod'), payload: { category: 'spam' } })).json().code).toBe('RANK_TOO_LOW')
     expect((await a.inject({ method: 'POST', url: `/api/v1/admin/creations/${ID}/remove`, headers: as('admin'), payload: { category: 'spam' } })).json()).toEqual({ ok: true })
   })
+  it('sa propre fiche : un modérateur n’y touche pas (ni retour en ligne, ni une), un admin oui', async () => {
+    st.fiche!.author_id = 'mod'
+    const a = await app()
+    expect((await a.inject({ method: 'POST', url: `/api/v1/admin/creations/${ID}/feature`, headers: as('mod'), payload: { on: true } })).json().code).toBe('CREATION_OWN_PAGE')
+    st.fiche!.state = 'removed'
+    const r = await a.inject({ method: 'POST', url: `/api/v1/admin/creations/${ID}/restore`, headers: as('mod') })
+    expect(r.statusCode).toBe(403); expect(r.json().code).toBe('CREATION_OWN_PAGE')
+    st.fiche!.author_id = 'admin'
+    expect((await a.inject({ method: 'POST', url: `/api/v1/admin/creations/${ID}/restore`, headers: as('admin') })).json()).toEqual({ ok: true })
+  })
   it('une fiche qui n’est pas publiée (brouillon, en relecture) : 409', async () => {
     st.fiche!.state = 'draft'
     const a = await app()

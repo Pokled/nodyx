@@ -331,6 +331,9 @@ export async function creationsAdminRoutes(app: FastifyInstance) {
     const fiche = await Store.getForStaff(q, communityId, id)
     if (!fiche) { notFound(reply); return null }
     const access = await getInstanceAccess(request.user!.userId)
+    // Sa propre fiche : seul un admin y touche. Sinon un modérateur remettrait en ligne la fiche
+    // qu'un admin lui a retirée, ou se mettrait lui-même à la une.
+    if (fiche.author_id === request.user!.userId && access.rank < rankOf('admin')) { reply.code(403).send({ error: 'Only an admin can act on their own page', code: 'CREATION_OWN_PAGE' }); return null }
     if (fiche.author_id !== request.user!.userId && access.rank < rankOf('admin')) {
       const author = await getInstanceAccess(fiche.author_id)
       if (!outranks(access, author.role)) { reply.code(403).send({ error: 'Cannot act on a member of equal or higher rank', code: 'RANK_TOO_LOW' }); return null }

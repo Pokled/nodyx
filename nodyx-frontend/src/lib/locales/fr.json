@@ -8419,6 +8419,7 @@
   "cre.m.err.CREATION_NOT_PUBLISHED": "Seule une fiche publiée peut être retirée ou mise à la une.",
   "cre.m.err.CREATION_NOT_REMOVED": "Cette fiche n’est pas retirée.",
   "cre.m.err.CREATION_REMOVAL_REASON": "Choisis un motif dans la liste.",
+  "cre.m.err.CREATION_OWN_PAGE": "C’est ta propre fiche : demande à un admin.",
   "cre.m.err.FORBIDDEN": "Il te faut le droit de modérer le contenu.",
   "cre.f.featured": "Création de la semaine",
   "notifications.creation_removed_label": "Ta fiche « {{title}} » a été retirée par l’équipe : {{reason}}.",

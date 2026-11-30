@@ -8419,6 +8419,7 @@
   "cre.m.err.CREATION_NOT_PUBLISHED": "Only a published page can be removed or featured.",
   "cre.m.err.CREATION_NOT_REMOVED": "This page isn’t removed.",
   "cre.m.err.CREATION_REMOVAL_REASON": "Choose a reason from the list.",
+  "cre.m.err.CREATION_OWN_PAGE": "This is your own page: ask an admin.",
   "cre.m.err.FORBIDDEN": "You need the right to moderate content.",
   "cre.f.featured": "Creation of the week",
   "notifications.creation_removed_label": "Your page “{{title}}” was removed by the team: {{reason}}.",
