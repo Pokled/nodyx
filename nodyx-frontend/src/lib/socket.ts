@@ -28,6 +28,18 @@ export const dmUnreadStore:      Writable<number>          = writable(0)
 export const socket:             Writable<Socket | null>   = writable(null)
 export const onlineMembersStore: Writable<OnlineMember[]>  = writable([])
 export const tokenStore:         Writable<string | null>   = writable(null)
+/** Membres en direct sur Twitch (lot L10, D-E4) : seulement ceux qui l'ont activé dans leurs réglages. */
+export interface LiveMember {
+  user_id: string; username: string; avatar: string | null
+  login: string; url: string; title: string; game: string; viewers: number; started_at: string
+}
+export const liveMembersStore: Writable<LiveMember[]> = writable([])
+async function loadLiveMembers() {
+  try {
+    const res = await fetch('/api/v1/members/live')
+    if (res.ok) liveMembersStore.set(((await res.json()).members ?? []) as LiveMember[])
+  } catch { /* la liste reste vide : rien d'essentiel */ }
+}
 export const apiBaseUrl: Writable<string> = writable("")
 
 let _socket: Socket | null = null
@@ -83,6 +95,9 @@ export async function initSocket(token: string, initialCount: number): Promise<v
   _socket.on('presence:init', (members: OnlineMember[]) => {
     onlineMembersStore.set(members.map(m => ({ ...m, status: m.status ?? null })))
   })
+  // Membres en live : la liste au (re)branchement, puis chaque changement poussé par le cœur
+  _socket.on('presence:init', () => { void loadLiveMembers() })
+  _socket.on('members:live', (list: LiveMember[]) => { liveMembersStore.set(Array.isArray(list) ? list : []) })
 
   _socket.on('presence:online', (member: OnlineMember) => {
     onlineMembersStore.update(list => {

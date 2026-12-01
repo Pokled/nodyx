@@ -8424,5 +8424,15 @@
   "notifications.creation_removed_label": "Your page “{{title}}” was removed by the team: {{reason}}.",
   "notifications.creation_restored_label": "Your page “{{title}}” is back online.",
   "notifications.open_creations": "See my creations",
-  "notifications.open_creation": "See the page"
+  "notifications.open_creation": "See the page",
+  "members.live": "Live now",
+  "members.live_now": "Live",
+  "members.live_watch": "Watch {{name}}'s live on {{site}}",
+  "settings.live.label": "Show when I'm live on Twitch",
+  "settings.live.help": "A red dot appears next to your name in the members list, with a link to your stream. Nodyx checks every 2 minutes.",
+  "settings.live.unavailable": "The team hasn't turned this feature on for this community.",
+  "settings.live.err_not_linked": "Link your Twitch account first.",
+  "settings.live.err_save": "It couldn't be saved. Try again in a moment.",
+  "amodul.m.members_live.name": "Members live",
+  "amodul.m.members_live.desc": "A red dot next to the name of members who are live on Twitch, if they chose it in their settings. Checked every 2 minutes."
 }

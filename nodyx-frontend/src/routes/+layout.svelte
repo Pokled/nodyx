@@ -8,7 +8,7 @@
 	import { page } from '$app/state';
 	import { browser } from '$app/env';
 	import { goto, beforeNavigate } from '$app/navigation';
-	import { initSocket, unreadCountStore, chatMentionStore, dmUnreadStore, onlineMembersStore, getSocket } from '$lib/socket';
+	import { initSocket, unreadCountStore, chatMentionStore, dmUnreadStore, onlineMembersStore, liveMembersStore, getSocket } from '$lib/socket';
 	import StreamerNotifListener from '$lib/components/streamer/StreamerNotifListener.svelte';
 	import { tryAutoConnect } from '$lib/socket';
 	import type { UserStatus } from '$lib/socket';
@@ -129,7 +129,6 @@
 
 	// ── Activités en temps réel ────────────────────────────────────────────────
 	// Dérivé des stores voice : aucune modif backend requise.
-	// Extensible : ajouter streamingUserIds quand le plugin Twitch Rust sera prêt.
 	const screenSharingUserIds = $derived((() => {
 		const ids = new Set<string>()
 		// Partages distants : socketId → userId via peers
@@ -144,8 +143,9 @@
 		}
 		return ids
 	})())
-	// Hook futur plugin Twitch/streaming — à peupler par le plugin Rust
-	const streamingUserIds = $derived(new Set<string>())
+	// Membres en direct sur Twitch (lot L10) : ceux qui l'ont activé, lus toutes les 2 minutes par le cœur
+	const liveMembers      = $derived($liveMembersStore)
+	const streamingUserIds = $derived(new Set(liveMembers.map(m => m.user_id)))
 
 	// Reset chat mention badge when user is on /chat
 	$effect(() => {
@@ -1170,6 +1170,7 @@
 			{memberCount}
 			{screenSharingUserIds}
 			{streamingUserIds}
+			{liveMembers}
 			nodyxVersion={data.nodyxVersion ?? 'unknown'}
 			onShowScreenPreview={showScreenPreview}
 			onHideScreenPreview={() => { screenPreview = null }}

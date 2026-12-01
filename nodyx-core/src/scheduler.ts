@@ -10,6 +10,7 @@ import { NODYX_VERSION } from './utils/version'
 import * as NotificationModel from './models/notification'
 import { getInstanceCommunityId } from './middleware/adminOnly'
 import { countActiveMembers } from './models/memberCount'
+import { refreshMembersLive } from './services/membersLive'
 
 const PING_INTERVAL_MS         = 5  * 60 * 1000        // 5 minutes
 const ASSET_PUSH_INTERVAL_MS   = 60 * 60 * 1000        // 1 heure
@@ -486,13 +487,18 @@ export function startScheduler(io: Server) {
     setInterval(() => announceEventsToDirectory(), GLOBAL_INDEX_INTERVAL_MS)
   }
 
+  // Membres en live (D-E4) : un appel groupé à Twitch toutes les 2 minutes (20 s au démarrage)
+  const live = () => refreshMembersLive(io).catch(err => console.error('[Scheduler] Membres en live :', err))
+  setTimeout(live, 20_000)
+  setInterval(live, 2 * 60 * 1000)
+
   // Blocklist distribuée — pull toutes les 30min (45s au démarrage)
   setTimeout(() => pullBlocklist(), 45_000)
   setInterval(() => pullBlocklist(), BLOCKLIST_INTERVAL_MS)
 
   const hasPeers = (process.env.GOSSIP_PEERS ?? '').trim().length > 0
   console.log(
-    '[Scheduler] Démarré — ping 5min, assets 1h, whisper 10min, global search 10min, notif purge 24h, blocklist 30min' +
+    '[Scheduler] Démarré — ping 5min, assets 1h, whisper 10min, global search 10min, notif purge 24h, blocklist 30min, live 2min' +
     (hasPeers ? `, gossip peers: ${process.env.GOSSIP_PEERS}` : '')
   )
 }
