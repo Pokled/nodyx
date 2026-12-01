@@ -94,7 +94,7 @@
 	{#if notice}<p class="fc-notice" role="status">{notice}</p>{/if}
 
 	<article>
-		<div class="fc-couv">
+		<div class="fc-couv" class:fc-couv-sans={!f.cover_url}>
 			{#if f.cover_url}<img src={thumb(f.cover_url, 1200)} alt="" />{:else}<span class="fc-vide" aria-hidden="true"></span>{/if}
 			<span class="fc-etat fc-{status}">{tFn(`cre.status.${status}`)}</span>
 			{#if f.featured_at}<span class="fc-une">{tFn('cre.f.featured')}</span>{/if}
@@ -245,6 +245,8 @@
 	.fc-couv { position: relative; aspect-ratio: 16 / 7; background: color-mix(in oklab, var(--nx-text) 12%, var(--nx-surface)); overflow: hidden;
 		clip-path: polygon(0 0, calc(100% - var(--nx-coupe, 0px)) 0, 100% var(--nx-coupe, 0px), 100% 100%, 0 100%); }
 	.fc-couv img { width: 100%; height: 100%; object-fit: cover; display: block; }
+	/* Sans image (un pack de sons, une musique) : un bandeau fin qui porte le statut, pas un grand vide. */
+	.fc-couv-sans { aspect-ratio: auto; height: 56px; }
 	.fc-vide { position: absolute; inset: 0; background: repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in oklab, var(--nx-text) 6%, transparent) 14px 28px); }
 	.fc-etat { position: absolute; top: 14px; left: 14px; font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #fff; color: #171a21; }
 	.fc-une { position: absolute; top: 14px; right: calc(14px + var(--nx-coupe, 0px)); font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--nx-header-accent); color: var(--nx-on-accent, #fff); }

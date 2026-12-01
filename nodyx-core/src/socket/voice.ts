@@ -107,6 +107,25 @@ export function voiceRoom(channelId: string): string {
   return `voice:${channelId}`
 }
 
+/** Une ligne du roster d'un canal vocal. UNE seule fabrique pour la rediffusion ET la
+ *  photo initiale (sendVoiceSnapshot) : la photo oubliait muet / sourd / partage, si bien
+ *  qu'un membre arrivé après coup ne voyait jamais qui était muet. */
+export function rosterMember(
+  s: { id: string; data: Record<string, any> }, seatsMap: Map<string, number>,
+) {
+  return {
+    userId:    s.data.userId,
+    username:  s.data.username,
+    avatar:    s.data.avatar ?? null,
+    seatIndex: seatsMap.get(s.id) ?? 0,
+    // État volatile publié par le client (voice:state). Permet à l'écran d'un
+    // canal NON rejoint de montrer qui est muet / sourd / en train de partager.
+    muted:     s.data.voiceState?.muted    === true,
+    deafened:  s.data.voiceState?.deafened === true,
+    sharing:   s.data.voiceState?.sharing  === true,
+  }
+}
+
 async function broadcastVoiceChannelUpdate(
   server: Server, channelId: string, excludeSocketId?: string
 ): Promise<void> {
@@ -114,17 +133,7 @@ async function broadcastVoiceChannelUpdate(
   const seatsMap = getChannelSeats(channelId)
   const members = sockets
     .filter(s => s.id !== excludeSocketId)
-    .map(s => ({
-      userId:    s.data.userId,
-      username:  s.data.username,
-      avatar:    s.data.avatar ?? null,
-      seatIndex: seatsMap.get(s.id) ?? 0,
-      // État volatile publié par le client (voice:state). Permet à l'écran d'un
-      // canal NON rejoint de montrer qui est muet / sourd / en train de partager.
-      muted:     s.data.voiceState?.muted    === true,
-      deafened:  s.data.voiceState?.deafened === true,
-      sharing:   s.data.voiceState?.sharing  === true,
-    }))
+    .map(s => rosterMember(s, seatsMap))
   // Emit to presence (sidebar overview) AND voice room (handles presence-join timing edge cases)
   server.to('presence').to(voiceRoom(channelId)).emit('voice:channel_update', { channelId, members })
 }
@@ -489,12 +498,7 @@ export async function sendVoiceSnapshot(socket: Socket, server: Server): Promise
     const sockets = await server.in(voiceRoom(channelId)).fetchSockets()
     if (sockets.length === 0) continue
     const seatsMap = getChannelSeats(channelId)
-    const members = sockets.map(s => ({
-      userId:    s.data.userId,
-      username:  s.data.username,
-      avatar:    s.data.avatar ?? null,
-      seatIndex: seatsMap.get(s.id) ?? 0,
-    }))
+    const members = sockets.map(s => rosterMember(s, seatsMap))
     socket.emit('voice:channel_update', { channelId, members })
   }
 }

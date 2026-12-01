@@ -11,7 +11,7 @@
 	import { resolveTheme, themeToStyle, isPersonalTheme, siteThemeStyle } from '$lib/profileThemes'
 	import { isDarkTheme, contrastSafeColor } from '$lib/theme'
 	import { DEFAULT_SHELL_THEME } from '$lib/shellTheme'
-	import { socket } from '$lib/socket'
+	import { socket, onlineMembersStore } from '$lib/socket'
 	import { apiFetch } from '$lib/api'
 	import { t, locale } from '$lib/i18n'
 	import { openReport } from '$lib/report'
@@ -31,6 +31,8 @@
 	// Logged-in user — from parent layout
 	const me = $derived((page.data as any).user)
 	const isOwnProfile = $derived(me?.username === profile.username)
+	// En ligne = présent dans la liste de présence du socket, comme partout ailleurs.
+	const isOnline = $derived($onlineMembersStore.some(m => m.userId === profile.id))
 	// L'équipe (modérer ou bannir) voit un accès direct à la fiche de modération
 	const isStaff = $derived(can(me as never, 'moderate_members') || can(me as never, 'ban_members'))
 
@@ -404,10 +406,12 @@
 					<img src={frameSrc} alt="" aria-hidden="true"
 					     class="absolute inset-[-4px] w-[calc(100%+8px)] h-[calc(100%+8px)] pointer-events-none select-none" />
 				{/if}
-				<!-- Online dot -->
-				<span class="absolute bottom-1 right-1 w-4 h-4 rounded-full border-2 profile-online-dot"
-				      style="border-color: var(--p-bg); background: #22c55e"
-				      title={tFn('common.online')}></span>
+				<!-- Pastille « en ligne » : seulement si la personne l'est vraiment -->
+				{#if isOnline}
+					<span class="absolute bottom-1 right-1 w-4 h-4 rounded-full border-2 profile-online-dot"
+					      style="border-color: var(--p-bg); background: #22c55e"
+					      title={tFn('common.online')}></span>
+				{/if}
 			</div>
 
 			<!-- Name + meta -->

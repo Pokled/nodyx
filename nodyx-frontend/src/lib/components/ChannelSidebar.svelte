@@ -231,12 +231,17 @@
 						{/if}
 					</button>
 
+					{@const roster = voiceChannelMembers[ch.id] ?? []}
 					{@const members = inThisChannel
 						? [
-								...voiceState.peers.map((p: any) => ({ username: p.username, avatar: p.avatar ?? null, speaking: p.speaking ?? false })),
-								{ username: myUsername || tFn('common.you'), avatar: myAvatar ?? null, speaking: voiceState.mySpeaking },
+								...voiceState.peers.map((p: any) => {
+									// Muet / sourd : publié par chacun (voice:state), le serveur le renvoie dans le roster.
+									const r = roster.find((x: any) => x.userId === p.userId)
+									return { username: p.username, avatar: p.avatar ?? null, speaking: p.speaking ?? false, muted: r?.muted === true, deafened: r?.deafened === true }
+								}),
+								{ username: myUsername || tFn('common.you'), avatar: myAvatar ?? null, speaking: voiceState.mySpeaking, muted: voiceState.muted, deafened: voiceState.deafened },
 							]
-						: (voiceChannelMembers[ch.id] ?? []).map((m: any) => ({ ...m, speaking: false }))}
+						: roster.map((m: any) => ({ ...m, speaking: false }))}
 					{#if members.length > 0}
 						<div class="flex flex-col gap-0.5 pl-6 pt-0.5 pb-1.5">
 							{#each members.slice(0, 6) as m}
@@ -258,6 +263,17 @@
 									<span class="text-xs truncate leading-tight {isMe ? 'text-[var(--nx-ok)]' : 'text-[var(--nx-text-muted)]'}">
 										{m.username}{isMe ? ` (${tFn('common.you')})` : ''}
 									</span>
+									{#if m.deafened}
+										<svg class="w-3 h-3 shrink-0 ml-auto text-[var(--nx-bad)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label={tFn('chsidebar.deafened')}>
+											<title>{tFn('chsidebar.deafened')}</title>
+											<path d="M3 14v-2a9 9 0 0 1 15.4-6.4M21 12v2"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/><line x1="2" y1="2" x2="22" y2="22"/>
+										</svg>
+									{:else if m.muted}
+										<svg class="w-3 h-3 shrink-0 ml-auto text-[var(--nx-bad)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label={tFn('chsidebar.mic_off')}>
+											<title>{tFn('chsidebar.mic_off')}</title>
+											<path d="M9 9v3a3 3 0 0 0 5.1 2.1M15 9.3V5a3 3 0 0 0-5.9-.6"/><path d="M17 16.9A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.1 1.2"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="2" x2="22" y2="22"/>
+										</svg>
+									{/if}
 									{#if isInVoice}
 										<svg xmlns="http://www.w3.org/2000/svg" class="w-2.5 h-2.5 text-[var(--nx-text-muted)] shrink-0 ml-auto opacity-0 group-hover:opacity-100" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
 											<path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
@@ -266,7 +282,7 @@
 								</button>
 							{/each}
 							{#if members.length > 6}
-								<span class="text-[10px] text-[var(--nx-text-muted)] pl-5">+{members.length - 6} autres</span>
+								<span class="text-[10px] text-[var(--nx-text-muted)] pl-5">{tFn(members.length - 6 === 1 ? 'chsidebar.more_one' : 'chsidebar.more_other', { count: members.length - 6 })}</span>
 							{/if}
 						</div>
 					{/if}

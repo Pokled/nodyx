@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { findPlaceChannel } from '$lib/eventPlace';
 	import { placeChips } from '$lib/actions/placeChips'
 	import { t, locale } from '$lib/i18n';
 	const tFn = $derived($t);
@@ -98,9 +99,13 @@
 		const d  = 0.015;
 		return `https://www.openstreetmap.org/export/embed.html?bbox=${lo-d},${la-d},${lo+d},${la+d}&layer=mapnik&marker=${la},${lo}`;
 	});
+	// Un lieu qui est une adresse web ou un salon de la communauté (« Salon vocal « Le comptoir » »)
+	// n'a rien à faire sur une carte : pas de recherche OpenStreetMap, et le salon devient un lien.
+	const isWebLocation = $derived(!!ev.location?.startsWith('http'));
+	const placeChannel = $derived.by(() => findPlaceChannel(ev.location, (page.data as any)?.channels ?? []));
 	const osmLinkUrl = $derived(() => {
 		if (!ev.location_lat || !ev.location_lng) {
-			if (!ev.location) return null;
+			if (!ev.location || isWebLocation || placeChannel) return null;
 			return `https://www.openstreetmap.org/search?query=${encodeURIComponent(ev.location)}`;
 		}
 		return `https://www.openstreetmap.org/?mlat=${ev.location_lat}&mlon=${ev.location_lng}&zoom=15`;
@@ -272,14 +277,16 @@
 		{:else if ev.location}
 			<!-- Juste le texte du lieu sans carte -->
 			<div class="rounded-2xl border border-[var(--nx-border)] bg-[var(--nx-surface)]/50 px-5 py-4">
-				<h2 class="text-sm font-semibold text-[var(--nx-text-muted)] uppercase tracking-wider mb-3">Lieu</h2>
+				<h2 class="text-sm font-semibold text-[var(--nx-text-muted)] uppercase tracking-wider mb-3">{tFn('event.location_heading')}</h2>
 				<div class="flex items-start gap-3 text-sm text-[var(--nx-text)]">
 					<svg class="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
 						<path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
 						<path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
 					</svg>
-					{#if ev.location.startsWith('http')}
+					{#if isWebLocation}
 						<a href={ev.location} target="_blank" rel="noopener" class="text-[var(--nx-ok)] hover:underline break-all">{ev.location}</a>
+					{:else if placeChannel}
+						<a href="/chat?channel={placeChannel.id}" class="text-[var(--nx-ok)] hover:underline">{ev.location}</a>
 					{:else}
 						<span>{ev.location}</span>
 					{/if}
