@@ -8,7 +8,7 @@
 import type { FastifyInstance } from 'fastify'
 import { redis } from '../config/database'
 import { rateLimit } from '../middleware/rateLimit'
-import { getAppToken } from '../services/twitch/appToken'
+import { getAppToken, twitchCredentials } from '../services/twitch/appToken'
 
 const GAME_CACHE_PREFIX  = 'twitch:game:'
 const GAME_CACHE_TTL     = 7 * 24 * 3600   // 7 jours
@@ -168,8 +168,10 @@ export default async function twitchRoutes(app: FastifyInstance) {
     const rawCat   = (query.category ?? '').trim()
     const language = (query.language ?? 'any').trim().toLowerCase()
 
-    const clientId     = process.env.TWITCH_CLIENT_ID
-    const clientSecret = process.env.TWITCH_CLIENT_SECRET
+    // Clés du widget, sinon celles du Streamer Hub (une seule app Twitch suffit à une instance)
+    const creds        = twitchCredentials()
+    const clientId     = creds?.clientId
+    const clientSecret = creds?.clientSecret
 
     // ── Dégradation : pas de creds Twitch configurées ──
     if (!clientId || !clientSecret) {

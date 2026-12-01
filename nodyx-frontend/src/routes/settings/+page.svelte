@@ -55,6 +55,8 @@
 
     let twitchLink: TwitchLink = $state(null)
     let twitchLoaded            = $state(false)
+    // La liaison peut-elle aboutir ici ? (faux : l'instance n'a pas d'app Twitch, on le dit au lieu d'un bouton mort)
+    let twitchConfigured        = $state(true)
     let twitchConnecting        = $state(false)
     let twitchUnlinking         = $state(false)
     let twitchToast             = $state<string | null>(null)
@@ -70,6 +72,7 @@
             if (res.ok) {
                 const j = await res.json()
                 twitchLink = j.link ?? null
+                twitchConfigured = j.configured !== false
             }
         } catch {}
         twitchLoaded = true
@@ -115,7 +118,9 @@
                 headers: { Authorization: `Bearer ${token}` },
             })
             if (!res.ok) {
-                twitchError = get(t)('settings.err.twitch_start', { status: res.status })
+                const j = await res.json().catch(() => ({}))
+                if (j.code === 'TWITCH_NOT_CONFIGURED') twitchConfigured = false
+                else twitchError = get(t)('settings.err.twitch_start', { status: res.status })
                 twitchConnecting = false
                 return
             }
@@ -1115,6 +1120,8 @@
                                 >
                                     {twitchUnlinking ? tFn('settings.connected.unlinking') : tFn('settings.connected.unlink_twitch')}
                                 </button>
+                            {:else if !twitchConfigured}
+                                <p class="twitch-off">{tFn('settings.connected.not_configured')}</p>
                             {:else}
                                 <button
                                     onclick={connectTwitch}
@@ -2045,4 +2052,5 @@
     .live-share-row b { display: block; font-size: 14px; color: var(--nx-text); }
     .live-share-row small { display: block; font-size: 12.5px; color: var(--nx-text-muted); line-height: 1.5; margin-top: 2px; }
     .live-share-err { margin: 8px 0 0; font-size: 12.5px; color: var(--nx-bad, #b42318); }
+    .twitch-off { margin: 0; font-size: 13px; color: var(--nx-text-muted); line-height: 1.5; }
 </style>

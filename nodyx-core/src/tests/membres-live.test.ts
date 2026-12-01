@@ -30,6 +30,7 @@ vi.mock('../middleware/requireModule', () => ({ requireModule: () => async () =>
 import { db } from '../config/database'
 import { chunkLogins, helixStreamsUrl, matchLive, signature, refreshMembersLive, getMembersLive, CACHE_KEY, type LiveCandidate, type HelixStream } from '../services/membersLive'
 import memberRoutes from '../routes/members'
+import { tokenCacheKey } from '../services/twitch/appToken'
 
 const C = (id: string, login: string): LiveCandidate => ({ user_id: id, username: id, avatar: null, twitch_login: login })
 const S = (login: string, extra: Partial<HelixStream> = {}): HelixStream => ({ user_login: login, title: 'On code', game_name: 'Software and Game Development', viewer_count: 12, started_at: '2026-12-01T20:00:00Z', type: 'live', ...extra })
@@ -109,7 +110,7 @@ describe('la lecture toutes les 2 minutes', () => {
   it('Twitch en panne : on garde la dernière lecture', async () => {
     st.cands = [C('u1', 'thib')]
     st.redis.set(CACHE_KEY, JSON.stringify(matchLive([C('u1', 'thib')], [S('thib')])))
-    st.redis.set('twitch:app_token', 't')
+    st.redis.set(tokenCacheKey('id'), 't')
     const f = twitch('panne')
     expect((await refreshMembersLive(null)).map(m => m.user_id)).toEqual(['u1']); f.mockRestore()
   })

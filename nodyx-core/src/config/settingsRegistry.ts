@@ -145,8 +145,8 @@ export const SETTINGS_REGISTRY: SettingDescriptor[] = [
     key: 'TWITCH_CLIENT_ID', group: 'integrations', type: 'string', tier: 3, secret: false,
     optional: true,
     labelFr: 'Twitch Client ID', labelEn: 'Twitch Client ID',
-    helpFr: 'Widget stream de la homepage. App créée sur dev.twitch.tv/console/apps.',
-    helpEn: 'Homepage stream widget. App from dev.twitch.tv/console/apps.',
+    helpFr: 'Facultatif. Une app à part pour le widget de la homepage et les membres en live. Laissé vide, Nodyx utilise l\'app du Streamer Hub.',
+    helpEn: 'Optional. A separate app for the homepage widget and members live. Left empty, Nodyx uses the Streamer Hub app.',
     validate: maxLen(128),
   },
   {
@@ -162,8 +162,8 @@ export const SETTINGS_REGISTRY: SettingDescriptor[] = [
     key: 'STREAMER_TWITCH_CLIENT_ID', group: 'streamer', type: 'string', tier: 3, secret: false,
     optional: true,
     labelFr: 'Streamer Hub : Twitch Client ID', labelEn: 'Streamer Hub: Twitch Client ID',
-    helpFr: 'App Twitch DÉDIÉE au Hub (différente du widget homepage). Créée sur dev.twitch.tv/console/apps.',
-    helpEn: 'DEDICATED Twitch app for the Hub (different from the homepage widget).',
+    helpFr: 'L\'app Twitch de la communauté, créée sur dev.twitch.tv/console/apps. Elle suffit pour tout : Streamer Hub, liaison du compte des membres, widget de la homepage, membres en live.',
+    helpEn: 'The community Twitch app, from dev.twitch.tv/console/apps. It covers everything: Streamer Hub, members linking their account, homepage widget, members live.',
     validate: maxLen(128),
   },
   {
