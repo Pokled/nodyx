@@ -71,7 +71,6 @@
 	{:else}
 		<div class="cl-vide">
 			<p>{tFn(f.type || f.testable || f.seeking ? 'cre.l.empty_filter' : 'cre.l.empty')}</p>
-			<a class="cl-btn cl-btn-p" href={data.loggedIn ? '/creations/new' : '/auth/login?redirectTo=%2Fcreations%2Fnew'}>{tFn('cre.l.present_mine')}</a>
 		</div>
 	{/if}
 </div>
@@ -93,6 +92,13 @@
 	.cl-filtre { display: inline-flex; align-items: center; height: 34px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--nx-border); background: var(--nx-surface); font-size: 14px; font-weight: 600; color: var(--nx-text-muted); text-decoration: none; }
 	.cl-filtre:hover { color: var(--nx-text); }
 	.cl-filtre[aria-current='true'] { border-color: var(--nx-text); color: var(--nx-text); box-shadow: inset 0 0 0 1px var(--nx-text); }
+	/* Au téléphone, les filtres tiennent sur une ligne qu'on fait défiler, d'un bord à l'autre */
+	@container (max-width: 640px) {
+		.cl-filtres { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 16px; padding: 3px 16px; scrollbar-width: none; scroll-padding-inline: 16px; }
+		.cl-filtres::-webkit-scrollbar { display: none; }
+		.cl-grp { flex-wrap: nowrap; }
+		.cl-filtre { flex-shrink: 0; white-space: nowrap; }
+	}
 	.cl-grille { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 	@container (max-width: 1000px) { .cl-grille { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 	@container (max-width: 720px) { .cl-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
