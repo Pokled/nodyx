@@ -6,6 +6,7 @@
 // Voir spec 015 §4 (OAuth) + §5 (EventSub) + §12 (sécurité).
 
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
+import { twitchHubReady } from '../services/twitch/appToken'
 import { getClientIp } from '../utils/clientIp'
 import { adminOnly } from '../middleware/adminOnly'
 import { requireAuth } from '../middleware/auth'
@@ -178,6 +179,9 @@ import {
 
 // ── Helpers env ──────────────────────────────────────────────────────────────
 
+// Twitch n'est pas configuré sur cette instance : une réponse claire (409) au lieu d'une exception (500)
+const TWITCH_NOT_CONFIGURED = { ok: false, error: 'Twitch is not set up on this community', code: 'TWITCH_NOT_CONFIGURED' }
+
 function redirectUri(): string {
   const v = process.env.STREAMER_OAUTH_REDIRECT_URI
   if (!v) throw new Error('STREAMER_OAUTH_REDIRECT_URI non défini')
@@ -240,7 +244,8 @@ export const streamerAdminPlugin: FastifyPluginAsync = async (server) => {
   // déclencher la navigation. On peut PAS faire un 302 direct ici parce que
   // les navigateurs n'envoient pas le header Authorization sur navigation,
   // donc adminOnly serait inopérant.
-  server.get('/twitch/auth-init', { preHandler: adminOnly }, async (request) => {
+  server.get('/twitch/auth-init', { preHandler: adminOnly }, async (request, reply) => {
+    if (!twitchHubReady()) return reply.code(409).send(TWITCH_NOT_CONFIGURED)
     const provider = getProvider('twitch')
     const state = await createOAuthState({
       kind:         'streamer',
@@ -258,7 +263,8 @@ export const streamerAdminPlugin: FastifyPluginAsync = async (server) => {
 
   // GET /twitch/viewer/auth-init  (auth-only) — viewer Flow A : lier son
   // compte Twitch perso à son profil Nodyx. Scopes minimaux user:read:email.
-  server.get('/twitch/viewer/auth-init', { preHandler: requireAuth }, async (request) => {
+  server.get('/twitch/viewer/auth-init', { preHandler: requireAuth }, async (request, reply) => {
+    if (!twitchHubReady()) return reply.code(409).send(TWITCH_NOT_CONFIGURED)
     const provider = getProvider('twitch')
     const state = await createOAuthState({
       kind:         'viewer',
@@ -277,7 +283,8 @@ export const streamerAdminPlugin: FastifyPluginAsync = async (server) => {
   // GET /twitch/viewer/me  (auth-only) — état du link Twitch du user actuel
   server.get('/twitch/viewer/me', { preHandler: requireAuth }, async (request) => {
     const link = await getViewerLink(request.user!.userId)
-    return { link }
+    // configured : la page du membre n'affiche le bouton « Lier » que si la liaison peut aboutir
+    return { link, configured: twitchHubReady() }
   })
 
   // DELETE /twitch/viewer/unlink  (auth-only) — délie le compte Twitch

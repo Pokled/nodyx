@@ -8434,5 +8434,7 @@
   "settings.live.err_not_linked": "Relie d'abord ton compte Twitch.",
   "settings.live.err_save": "Ça n'a pas pu être enregistré. Réessaie dans un instant.",
   "amodul.m.members_live.name": "Membres en live",
-  "amodul.m.members_live.desc": "Un point rouge à côté du pseudo des membres en direct sur Twitch, s'ils l'ont choisi dans leurs réglages. Vérifié toutes les 2 minutes."
+  "amodul.m.members_live.desc": "Un point rouge à côté du pseudo des membres en direct sur Twitch, s'ils l'ont choisi dans leurs réglages. Vérifié toutes les 2 minutes.",
+  "settings.connected.not_configured": "Twitch n'est pas encore configuré sur cette communauté. Demande à l'équipe si tu veux pouvoir lier ton compte.",
+  "shub.not_configured": "Twitch n'est pas configuré : renseigne le Client ID, le Client Secret et l'adresse de retour du Streamer Hub dans Paramètres."
 }

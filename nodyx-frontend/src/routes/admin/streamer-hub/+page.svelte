@@ -344,7 +344,8 @@
 		try {
 			const res = await fetch('/api/v1/streamer/twitch/auth-init', { headers: authHeaders() })
 			if (!res.ok) {
-				pushToast(tFn('shub.oauth_failed', { status: res.status }), false)
+				const j = await res.json().catch(() => ({}))
+				pushToast(j.code === 'TWITCH_NOT_CONFIGURED' ? tFn('shub.not_configured') : tFn('shub.oauth_failed', { status: res.status }), false)
 				connecting = false
 				return
 			}

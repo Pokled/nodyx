@@ -8434,5 +8434,7 @@
   "settings.live.err_not_linked": "Link your Twitch account first.",
   "settings.live.err_save": "It couldn't be saved. Try again in a moment.",
   "amodul.m.members_live.name": "Members live",
-  "amodul.m.members_live.desc": "A red dot next to the name of members who are live on Twitch, if they chose it in their settings. Checked every 2 minutes."
+  "amodul.m.members_live.desc": "A red dot next to the name of members who are live on Twitch, if they chose it in their settings. Checked every 2 minutes.",
+  "settings.connected.not_configured": "Twitch isn't set up on this community yet. Ask the team if you'd like to link your account.",
+  "shub.not_configured": "Twitch isn't set up: fill in the Streamer Hub Client ID, Client Secret and redirect address in Settings."
 }
