@@ -30,10 +30,13 @@
 	onMount(async () => {
 		if (!browser || !showAvatars) return;
 		try {
-			const res = await apiFetch(fetch, '/users?order=created_at&limit=5');
+			// Les derniers inscrits viennent du pouls de la communauté (route publique) :
+			// l'ancienne adresse /users?order=created_at n'a jamais existé (404).
+			const res = await apiFetch(fetch, '/members/pulse');
 			if (res.ok) {
 				const json = await res.json();
-				recentAvatars = json.users ?? [];
+				recentAvatars = ((json.newcomers ?? []) as { username: string; avatar: string | null }[])
+					.map(m => ({ username: m.username, avatar_url: m.avatar }));
 			}
 		} catch {
 			// silent — not critical

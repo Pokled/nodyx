@@ -274,7 +274,7 @@
 	.ca-preset:hover { border-color: var(--nx-header-accent); }
 	.ca-preset b { display: block; font-size: 16px; }
 	.ca-preset small { display: block; color: var(--nx-text-muted); font-size: 13.5px; margin-top: 4px; }
-	.ca-ligne { display: grid; grid-template-columns: 24px 140px minmax(0, 1.6fr) minmax(0, 1fr) auto; gap: 6px 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--nx-border); }
+	.ca-ligne { display: grid; grid-template-columns: 24px 176px minmax(0, 1.6fr) minmax(0, 1fr) auto; gap: 6px 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--nx-border); }
 	.ca-opts { grid-column: 3 / -1; display: flex; flex-wrap: wrap; gap: 4px 18px; }
 	.ca-ligne:first-of-type { border-top: 0; }
 	.ca-ligne.eteint > input, .ca-ligne.eteint .ca-ico { opacity: .5; }
