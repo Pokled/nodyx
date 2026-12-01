@@ -73,6 +73,36 @@
             }
         } catch {}
         twitchLoaded = true
+        void loadLiveShare()
+    }
+
+    // ── Montrer mon direct dans la liste des membres (lot L10) ───────────────────
+    let liveShare     = $state(false)
+    let liveAvailable = $state(false)
+    let liveSaving    = $state(false)
+    let liveError     = $state<string | null>(null)
+    async function loadLiveShare() {
+        const token = (page.data as any).token as string | null
+        if (!token) return
+        try {
+            const res = await fetch('/api/v1/members/live/me', { headers: { Authorization: `Bearer ${token}` } })
+            if (res.ok) { const j = await res.json(); liveShare = j.share === true; liveAvailable = j.available === true }
+        } catch {}
+    }
+    async function toggleLiveShare(next: boolean) {
+        const token = (page.data as any).token as string | null
+        if (!token || liveSaving) return
+        liveSaving = true; liveError = null
+        try {
+            const res = await fetch('/api/v1/members/live/me', {
+                method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ share: next }),
+            })
+            const j = await res.json().catch(() => ({}))
+            if (res.ok) liveShare = j.share === true
+            else liveError = j.code === 'TWITCH_NOT_LINKED' ? tFn('settings.live.err_not_linked') : tFn('settings.live.err_save')
+        } catch { liveError = tFn('settings.live.err_save') }
+        liveSaving = false
     }
 
     async function connectTwitch() {
@@ -1101,6 +1131,20 @@
                                 </button>
                             {/if}
                         </div>
+
+                        {#if twitchLoaded && twitchLink}
+                            <div class="live-share">
+                                <label class="live-share-row">
+                                    <input type="checkbox" checked={liveShare} disabled={liveSaving || !liveAvailable}
+                                           onchange={(e) => toggleLiveShare((e.currentTarget as HTMLInputElement).checked)} />
+                                    <span>
+                                        <b>{tFn('settings.live.label')}</b>
+                                        <small>{liveAvailable ? tFn('settings.live.help') : tFn('settings.live.unavailable')}</small>
+                                    </span>
+                                </label>
+                                {#if liveError}<p class="live-share-err" role="alert">{liveError}</p>{/if}
+                            </div>
+                        {/if}
                     </div>
                 </div>
             </div>
@@ -1994,4 +2038,11 @@
     .sb-footer { display: none; }
     .settings-main { padding: 20px 16px 40px; }
 }
+    .live-share { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--nx-border); }
+    .live-share-row { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+    .live-share-row input { margin-top: 3px; accent-color: var(--nx-header-accent); }
+    .live-share-row input:disabled { cursor: not-allowed; }
+    .live-share-row b { display: block; font-size: 14px; color: var(--nx-text); }
+    .live-share-row small { display: block; font-size: 12.5px; color: var(--nx-text-muted); line-height: 1.5; margin-top: 2px; }
+    .live-share-err { margin: 8px 0 0; font-size: 12.5px; color: var(--nx-bad, #b42318); }
 </style>

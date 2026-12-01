@@ -5,6 +5,9 @@ import { db, redis }     from '../config/database'
 import { io }            from '../socket/io'
 import * as Notification from '../models/notification'
 import { countActiveMembers } from '../models/memberCount'
+import { getMembersLive, refreshMembersLive, MODULE_ID as LIVE_MODULE } from '../services/membersLive'
+import { isModuleEnabled } from '../middleware/requireModule'
+import { twitchCredentials } from '../services/twitch/appToken'
 
 interface AuthRequest {
   user?: { userId: string; username: string }
@@ -47,6 +50,42 @@ const SELECT_MEMBER_FIELDS = `
 `
 
 export default async function memberRoutes(app: FastifyInstance) {
+
+  // ── Membres en live (lot L10, D-E4) ──────────────────────────────────────────
+  // GET /api/v1/members/live : qui est en direct sur Twitch, parmi les membres qui l'ont choisi.
+  // Public comme la présence ; lu dans le cache tenu par le planificateur (toutes les 2 minutes).
+  app.get('/live', { preHandler: [rateLimit] }, async (_request, reply) => {
+    return reply.send({ members: await getMembersLive() })
+  })
+
+  // GET /api/v1/members/live/me : mon réglage, si mon compte Twitch est relié, si la fonction existe ici.
+  app.get('/live/me', { preHandler: [rateLimit, requireAuth] }, async (request, reply) => {
+    const { rows: [r] } = await db.query(
+      `SELECT u.twitch_login, COALESCE(p.live_share, false) AS live_share
+         FROM users u LEFT JOIN user_profiles p ON p.user_id = u.id WHERE u.id = $1`, [request.user!.userId])
+    return reply.send({
+      share: r?.live_share === true,
+      linked: !!r?.twitch_login,
+      available: !!twitchCredentials() && await isModuleEnabled(LIVE_MODULE),
+    })
+  })
+
+  // PUT /api/v1/members/live/me { share } : montrer (ou non) mon direct dans la liste des membres.
+  app.put('/live/me', { preHandler: [rateLimit, requireAuth] }, async (request, reply) => {
+    const share = (request.body as { share?: unknown } | null)?.share
+    if (typeof share !== 'boolean') return reply.code(400).send({ error: 'share must be a boolean', code: 'LIVE_SHARE_INVALID' })
+    const userId = request.user!.userId
+    if (share) {
+      const { rows: [u] } = await db.query(`SELECT twitch_login FROM users WHERE id = $1`, [userId])
+      if (!u?.twitch_login) return reply.code(409).send({ error: 'Link a Twitch account first', code: 'TWITCH_NOT_LINKED' })
+    }
+    await db.query(
+      `INSERT INTO user_profiles (user_id, live_share) VALUES ($1, $2)
+       ON CONFLICT (user_id) DO UPDATE SET live_share = EXCLUDED.live_share`, [userId, share])
+    // Relecture tout de suite : le point apparaît (ou disparaît) sans attendre 2 minutes
+    void refreshMembersLive(io).catch(() => {})
+    return reply.send({ share })
+  })
 
   // ── GET /api/v1/members/pulse ────────────────────────────────────────────
   // The Community Pulse: who is online with what they're doing,

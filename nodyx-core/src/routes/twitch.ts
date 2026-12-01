@@ -8,9 +8,8 @@
 import type { FastifyInstance } from 'fastify'
 import { redis } from '../config/database'
 import { rateLimit } from '../middleware/rateLimit'
+import { getAppToken } from '../services/twitch/appToken'
 
-const TOKEN_CACHE_KEY    = 'twitch:app_token'
-const TOKEN_CACHE_TTL    = 55 * 24 * 3600  // 55 jours
 const GAME_CACHE_PREFIX  = 'twitch:game:'
 const GAME_CACHE_TTL     = 7 * 24 * 3600   // 7 jours
 const WIDGET_CACHE_TTL   = 60              // 60 secondes
@@ -56,32 +55,6 @@ function parseChannel(raw: string): string {
   const match = cleaned.match(/twitch\.tv\/([^/?#]+)/i)
   if (match) return match[1].toLowerCase()
   return cleaned.toLowerCase().replace(/[^a-z0-9_]/g, '')
-}
-
-// ─── App Access Token (client_credentials flow) ──────────────────────────────
-async function getAppToken(clientId: string, clientSecret: string): Promise<string | null> {
-  const cached = await redis.get(TOKEN_CACHE_KEY)
-  if (cached) return cached
-
-  try {
-    const res = await fetch('https://id.twitch.tv/oauth2/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        client_id:     clientId,
-        client_secret: clientSecret,
-        grant_type:    'client_credentials',
-      }),
-    })
-    if (!res.ok) return null
-    const data = await res.json() as { access_token: string; expires_in: number }
-    if (!data.access_token) return null
-
-    await redis.set(TOKEN_CACHE_KEY, data.access_token, 'EX', TOKEN_CACHE_TTL)
-    return data.access_token
-  } catch {
-    return null
-  }
 }
 
 // ─── Resolve game name → game_id (cached 7j) ─────────────────────────────────

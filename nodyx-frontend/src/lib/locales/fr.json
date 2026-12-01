@@ -8424,5 +8424,15 @@
   "notifications.creation_removed_label": "Ta fiche « {{title}} » a été retirée par l’équipe : {{reason}}.",
   "notifications.creation_restored_label": "Ta fiche « {{title}} » est de nouveau en ligne.",
   "notifications.open_creations": "Voir mes créations",
-  "notifications.open_creation": "Voir la fiche"
+  "notifications.open_creation": "Voir la fiche",
+  "members.live": "En direct",
+  "members.live_now": "En direct",
+  "members.live_watch": "Regarder le direct de {{name}} sur {{site}}",
+  "settings.live.label": "Montrer quand je suis en direct sur Twitch",
+  "settings.live.help": "Un point rouge apparaît à côté de ton pseudo dans la liste des membres, avec le lien vers ton direct. Nodyx vérifie toutes les 2 minutes.",
+  "settings.live.unavailable": "L'équipe n'a pas activé cette fonction sur cette communauté.",
+  "settings.live.err_not_linked": "Relie d'abord ton compte Twitch.",
+  "settings.live.err_save": "Ça n'a pas pu être enregistré. Réessaie dans un instant.",
+  "amodul.m.members_live.name": "Membres en live",
+  "amodul.m.members_live.desc": "Un point rouge à côté du pseudo des membres en direct sur Twitch, s'ils l'ont choisi dans leurs réglages. Vérifié toutes les 2 minutes."
 }

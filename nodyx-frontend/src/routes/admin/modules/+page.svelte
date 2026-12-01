@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { PageData } from './$types'
-	import { MODULE_DISPLAY, FAMILY_META, FAMILY_ORDER, type ModuleFamily } from '$lib/modules'
+	import { MODULE_DISPLAY as STATIC_DISPLAY, FAMILY_META, FAMILY_ORDER, type ModuleFamily, type ModuleDisplay } from '$lib/modules'
 	import { page } from '$app/state'
 	import { untrack } from 'svelte'
 	import { t } from '$lib/i18n'
@@ -8,6 +8,14 @@
 	const tFn = $derived($t)
 
 	let { data }: { data: PageData } = $props()
+
+	// Les modules ajoutés depuis l'extraction i18n ont leurs textes en clés de traduction (pas dans
+	// lib/modules.ts, dont les chaînes en dur sont une dette gelée). Même forme que les autres.
+	const MODULE_DISPLAY = $derived<Record<string, ModuleDisplay>>({
+		...STATIC_DISPLAY,
+		'members-live': { id: 'members-live', name: tFn('amodul.m.members_live.name'), description: tFn('amodul.m.members_live.desc'),
+			family: 'integration', icon: '🔴', color: '#ef4444', core: false, hasPublicFace: true, tags: [], status: 'stable', isNew: true },
+	})
 
 	// ── State ─────────────────────────────────────────────────────────────────
 
