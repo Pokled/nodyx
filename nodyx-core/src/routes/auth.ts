@@ -14,7 +14,7 @@ import { isSmtpConfigured, sendPasswordResetEmail, sendVerificationEmail, sendPa
 import { resolveServerLocale } from '../i18n/serverStrings'
 import { getUserTotp, verifyTotp, TOTP_PENDING_TTL } from './totp'
 import { trackSession, SESSION_TTL, invalidateUserSessions, disconnectLiveSockets, openSession } from '../services/sessions'
-import { closingOf, closeAccount, restoreAccount, consumeRestoreToken, closingResponse } from '../services/accountClosure'
+import { closingOf, closeAccount, restoreAccount, consumeRestoreToken, closingResponse, bannedExtras, consumeEraseToken, peekEraseToken, isBanned } from '../services/accountClosure'
 import { getClientIp, estPubliquementRoutable } from '../utils/clientIp'
 import { countActiveMembers } from '../models/memberCount'
 import { setBanMark } from '../services/octoguard/bans'
@@ -391,7 +391,7 @@ export default async function authRoutes(app: FastifyInstance) {
     // Block banned users — check Redis first (fast), then DB as fallback for pre-existing bans
     const redisBanned = await redis.exists(`banned:${user.id}`)
     if (redisBanned) {
-      return reply.code(403).send({ error: 'You are banned from this community', code: 'BANNED' })
+      return reply.code(403).send({ error: 'You are banned from this community', code: 'BANNED', ...(await bannedExtras(user.id)) })
     }
     const loginCommunityId = await getDefaultCommunityId()
     if (loginCommunityId) {
@@ -404,7 +404,7 @@ export default async function authRoutes(app: FastifyInstance) {
         // temporaire garde son échéance : avant (lot 4a, 08/11/2026), la marque
         // était posée pour toujours et l'exclusion devenait définitive.
         await setBanMark(user.id, banRows[0].expires_at)
-        return reply.code(403).send({ error: 'You are banned from this community', code: 'BANNED' })
+        return reply.code(403).send({ error: 'You are banned from this community', code: 'BANNED', ...(await bannedExtras(user.id)) })
       }
     }
 
@@ -765,10 +765,43 @@ export default async function authRoutes(app: FastifyInstance) {
     if (!userId) return reply.code(400).send({ error: 'Lien expiré. Reconnecte-toi.', code: 'INVALID_TOKEN' })
     if (!(await restoreAccount(userId))) return reply.code(400).send({ error: 'Ce compte n\'est plus en fermeture.', code: 'NOT_CLOSING' })
 
+    // D8 : un membre banni annule l'effacement mais reste banni : pas de session
+    if (await isBanned(userId)) return reply.send({ ok: true, banned: true })
+
     const { rows: [u] } = await db.query<{ username: string }>(`SELECT username FROM users WHERE id = $1`, [userId])
     const token = signToken(userId, u.username)
     await openSession(userId, token)
     return reply.send({ ok: true, token })
+  })
+
+  // ── Membre banni : demander l'effacement (D8) ─────────────────────────────
+  // POST /api/v1/auth/close-banned
+  // Le jeton est remis par la connexion, mot de passe vérifié, à un compte banni (il n'a plus
+  // de session). Code 2FA exigé s'il est activé. Mêmes 7 jours que pour tout le monde.
+  app.post('/close-banned', {
+    preHandler: [rateLimit, validate({ body: z.object({
+      erase_token: z.string().max(100),
+      totp_code:   z.string().max(10).optional(),
+    }) })],
+  }, async (request, reply) => {
+    const { erase_token, totp_code } = request.body as { erase_token: string; totp_code?: string }
+    const userId = await peekEraseToken(erase_token)
+    if (!userId) return reply.code(400).send({ error: 'Lien expiré. Reconnecte-toi.', code: 'INVALID_TOKEN' })
+    if (!(await isBanned(userId))) return reply.code(400).send({ error: 'Ce compte n\'est pas banni.', code: 'NOT_BANNED' })
+
+    const { totp_enabled, totp_secret } = await getUserTotp(userId)
+    if (totp_enabled && totp_secret) {
+      if (!totp_code) return reply.code(400).send({ error: 'Code 2FA requis.', code: 'TOTP_REQUIRED' })
+      if (!(await verifyTotp(totp_code.trim(), totp_secret))) {
+        return reply.code(400).send({ error: 'Code 2FA incorrect.', code: 'INVALID_TOTP' })
+      }
+    }
+    // Un seul usage : deux envois simultanés, un seul ferme
+    if ((await consumeEraseToken(erase_token)) !== userId) {
+      return reply.code(400).send({ error: 'Lien expiré. Reconnecte-toi.', code: 'INVALID_TOKEN' })
+    }
+    const closing = await closeAccount(userId)
+    return reply.send({ ok: true, scheduled_for: closing.scheduled_for })
   })
 
   // ── Vérification email ────────────────────────────────────────────────────

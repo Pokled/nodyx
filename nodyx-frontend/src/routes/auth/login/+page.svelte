@@ -19,6 +19,7 @@
 		INVALID_TOTP:        'auth.login.err_invalid_totp',
 		SESSION_EXPIRED:     'auth.login.err_session_expired',
 		INVALID_TOKEN:       'auth.closing.err_expired',
+		TOTP_REQUIRED:       'settings.security.pw.err_totp_required',
 	}
 	const errText = $derived(form?.error ? tFn(LOGIN_ERRORS[(form as { code?: string | null }).code ?? ''] ?? 'auth.login.err_generic') : '')
 
@@ -141,6 +142,9 @@
 		}
 	}
 
+	// Compte fermé, identité prouvée par Signet (lot B) : la carte « Garder mon compte »
+	let signetClosing = $state<{ scheduled_for: string | null; restore_token: string } | null>(null)
+
 	function signetStartPolling(challengeId: string, pollNonce: string) {
 		signetPollInterval = setInterval(async () => {
 			try {
@@ -164,6 +168,9 @@
 						signetToken = j.token
 						signetState = 'approved'
 					}
+				} else if (j.status === 'closing' && j.restore_token) {
+					clearInterval(signetPollInterval!)
+					signetClosing = { scheduled_for: j.scheduled_for ?? null, restore_token: j.restore_token }
 				} else if (j.status === 'rejected') {
 					clearInterval(signetPollInterval!)
 					signetState = 'rejected'
@@ -350,16 +357,24 @@
 				</div>
 			{/if}
 
-			{#if form?.closing}
+			{#if form?.bannedClosed || form?.bannedRestored}
+				<!-- ── Membre banni (D8) : effacement demandé, ou annulé ──────────────── -->
+				<div class="rounded-lg border p-6" role="status" style="border-color: var(--nx-border); background: var(--nx-surface)">
+					<p class="text-sm text-[var(--nx-text)]">{form?.bannedClosed ? tFn('auth.banned_erase.done', { date: new Date(form.scheduled_for).toLocaleDateString($locale, { day: 'numeric', month: 'long' }) }) : tFn('auth.banned_erase.cancelled')}</p>
+				</div>
+
+			{:else if form?.closing || signetClosing}
 				<!-- ── Compte fermé (lot B) : le garder, ou le laisser partir ─────────── -->
-				{@const quand = new Date(form.scheduled_for).toLocaleDateString($locale, { day: 'numeric', month: 'long' })}
+				{@const cl = form?.closing ? { scheduled_for: form.scheduled_for, restore_token: form.restore_token } : signetClosing!}
+				{@const quand = cl.scheduled_for ? new Date(cl.scheduled_for).toLocaleDateString($locale, { day: 'numeric', month: 'long' }) : ''}
+				{@const banni = form?.code === 'BANNED'}
 				<div class="rounded-lg border p-6" style="border-color: color-mix(in srgb, var(--nx-warn) 35%, transparent); background: color-mix(in srgb, var(--nx-warn) 6%, transparent)">
 					<h2 class="text-base font-semibold text-[var(--nx-text)] mb-2">{tFn('auth.closing.title', { date: quand })}</h2>
-					<p class="text-sm text-[var(--nx-text-muted)] mb-5">{tFn('auth.closing.text')}</p>
+					<p class="text-sm text-[var(--nx-text-muted)] mb-5">{banni ? tFn('auth.closing.text_banned') : tFn('auth.closing.text')}</p>
 					<form method="POST" action="?/restore" class="mb-3">
-						<input type="hidden" name="restore_token" value={form.restore_token} />
-						<input type="hidden" name="redirectTo" value={form.redirectTo ?? data.redirectTo} />
-						<button type="submit" class="w-full py-2.5 rounded-lg bg-[var(--nx-header-accent)] text-white text-sm font-semibold">{tFn('auth.closing.keep')}</button>
+						<input type="hidden" name="restore_token" value={cl.restore_token} />
+						<input type="hidden" name="redirectTo" value={form?.redirectTo ?? data.redirectTo} />
+						<button type="submit" class="w-full py-2.5 rounded-lg bg-[var(--nx-header-accent)] text-white text-sm font-semibold">{banni ? tFn('auth.banned_erase.cancel') : tFn('auth.closing.keep')}</button>
 					</form>
 					<a href="/" class="block text-center text-sm text-[var(--nx-text-muted)] underline">{tFn('auth.closing.let_go')}</a>
 					<p class="mt-3 text-xs text-[var(--nx-text-muted)] text-center">{tFn('auth.closing.let_go_hint', { date: quand })}</p>
@@ -502,6 +517,21 @@
 					<p class="mb-4 rounded bg-[color-mix(in_srgb,var(--nx-bad)_15%,transparent)] border border-[color-mix(in_srgb,var(--nx-bad)_40%,transparent)] px-4 py-2 text-sm text-[var(--nx-bad)]" role="alert">
 						{errText}
 					</p>
+					{#if form.erase_token}
+						<!-- Membre banni (D8) : il peut quand même demander l'effacement de son compte -->
+						<details class="mb-4 rounded border border-[var(--nx-border)] px-4 py-3 text-sm" open={form.code === 'TOTP_REQUIRED' || form.code === 'INVALID_TOTP'}>
+							<summary class="cursor-pointer font-medium text-[var(--nx-text)]">{tFn('auth.banned_erase.open')}</summary>
+							<p class="mt-2 mb-3 text-[var(--nx-text-muted)]">{tFn('auth.banned_erase.intro')}</p>
+							<form method="POST" action="?/closeBanned" class="space-y-2">
+								<input type="hidden" name="erase_token" value={form.erase_token} />
+								<input type="hidden" name="redirectTo" value={form.redirectTo ?? data.redirectTo} />
+								<label class="block text-xs text-[var(--nx-text-muted)]">{tFn('auth.banned_erase.totp')}
+									<input name="totp_code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" class="mt-1 w-full rounded border border-[var(--nx-border)] bg-[var(--nx-surface)] px-3 py-2 text-sm text-[var(--nx-text)]" />
+								</label>
+								<button type="submit" class="w-full py-2 rounded border border-[color-mix(in_srgb,var(--nx-bad)_40%,transparent)] text-sm font-semibold text-[var(--nx-bad)]">{tFn('auth.banned_erase.submit')}</button>
+							</form>
+						</details>
+					{/if}
 				{/if}
 			{/if}
 
@@ -578,7 +608,7 @@
 			{/if}
 
 			<!-- ── Nodyx Signet (passwordless) — masqué pendant le flow 2FA Signet ── -->
-			{#if !form?.requires_signet && !form?.closing}
+			{#if !form?.requires_signet && !form?.closing && !signetClosing && !form?.bannedClosed && !form?.bannedRestored}
 			<div class="mt-8">
 				<div class="flex items-center gap-3 mb-4">
 					<div class="flex-1 h-px bg-[var(--nx-surface-raised)]"></div>

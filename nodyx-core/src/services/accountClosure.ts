@@ -114,6 +114,44 @@ export async function consumeRestoreToken(token: string): Promise<string | null>
   return deleted === 1 ? userId : null // deux clics simultanés : un seul gagne
 }
 
+/** D8 : le membre banni ne peut plus se connecter ; ce jeton, remis après le bon mot de
+ *  passe, lui permet de demander l'effacement de son compte. 10 minutes, un seul usage. */
+export async function issueEraseToken(userId: string): Promise<string> {
+  const token = crypto.randomBytes(32).toString('hex')
+  await redis.set(`account_erase:${token}`, userId, 'EX', RESTORE_TTL)
+  return token
+}
+/** Lit le jeton SANS le consommer (vérifier le code 2FA d'abord : une faute de frappe ne
+ *  doit pas obliger à tout recommencer). */
+export async function peekEraseToken(token: string): Promise<string | null> {
+  if (!/^[0-9a-f]{64}$/.test(token)) return null
+  return (await redis.get(`account_erase:${token}`)) ?? null
+}
+export async function consumeEraseToken(token: string): Promise<string | null> {
+  if (!/^[0-9a-f]{64}$/.test(token)) return null
+  const key = `account_erase:${token}`
+  const userId = await redis.get(key)
+  if (!userId) return null
+  return (await redis.del(key)) === 1 ? userId : null
+}
+
+/** Le compte est-il sous bannissement actif ? */
+export async function isBanned(userId: string): Promise<boolean> {
+  const { rows } = await db.query(
+    `SELECT 1 FROM community_bans WHERE user_id = $1 AND (expires_at IS NULL OR expires_at > NOW()) LIMIT 1`, [userId]
+  )
+  return rows.length > 0
+}
+
+/** Ce qu'on ajoute à la réponse BANNED de la connexion (mot de passe déjà vérifié) : de quoi
+ *  effacer son compte, ou, s'il est déjà en fermeture, la date et de quoi l'annuler. */
+export async function bannedExtras(userId: string) {
+  const closing = await closingOf(userId)
+  return closing
+    ? { closing: true, scheduled_for: closing.scheduled_for, restore_token: await issueRestoreToken(userId) }
+    : { erase_token: await issueEraseToken(userId) }
+}
+
 /** Réponse commune des portes de connexion quand le compte est en fermeture. */
 export async function closingResponse(userId: string, closing: Closing) {
   return {

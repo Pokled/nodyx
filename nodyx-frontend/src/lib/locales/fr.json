@@ -8503,5 +8503,13 @@
   "auth.closing.let_go": "Le laisser partir",
   "auth.closing.let_go_hint": "Il sera effacé le {{date}}. Tu peux encore changer d'avis jusque-là en te reconnectant.",
   "auth.closing.err_expired": "Ce choix a expiré. Reconnecte-toi pour décider à nouveau.",
-  "dm.participant_gone": "Cette personne a quitté la communauté : tu ne peux plus lui écrire."
+  "dm.participant_gone": "Cette personne a quitté la communauté : tu ne peux plus lui écrire.",
+  "auth.closing.text_banned": "Ton compte est banni de la communauté. Si tu annules l'effacement, il reste, mais toujours banni.",
+  "auth.banned_erase.open": "Effacer mon compte",
+  "auth.banned_erase.intro": "Tu peux quand même demander l'effacement de ton compte. Il sera fermé tout de suite, puis effacé dans 7 jours.",
+  "auth.banned_erase.totp": "Code de ton application 2FA, si tu l'as activée",
+  "auth.banned_erase.submit": "Demander l'effacement",
+  "auth.banned_erase.done": "C'est noté : ton compte sera effacé le {{date}}.",
+  "auth.banned_erase.cancel": "Annuler l'effacement",
+  "auth.banned_erase.cancelled": "L'effacement est annulé. Ton compte reste banni de la communauté."
 }

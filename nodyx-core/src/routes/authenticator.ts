@@ -20,7 +20,7 @@ import jwt from 'jsonwebtoken'
 import { db, redis } from '../config/database'
 import { requireAuth } from '../middleware/auth'
 import { trackSession } from './auth'
-import { closingOf } from '../services/accountClosure'
+import { closingOf, issueRestoreToken } from '../services/accountClosure'
 import { getClientIp } from '../utils/clientIp'
 
 // JwkPublicKey n'est pas dans lib ES2022 sans DOM — on définit le minimum nécessaire
@@ -441,9 +441,15 @@ export default async function authenticatorRoutes(app: FastifyInstance) {
     }
 
     if (await closingOf(device.user_id)) {
-      // Compte fermé (lot B) : Signet n'ouvre pas de session ; pour le garder, se connecter
-      // par mot de passe (la page propose alors de le garder).
-      return reply.code(409).send({ error: 'Compte fermé : connecte-toi avec ton mot de passe pour le garder.', code: 'ACCOUNT_CLOSING' })
+      // Compte fermé (lot B) : identité prouvée par Signet, mais PAS de session. La demande
+      // porte à la place un jeton de retour (« closing:… ») que le navigateur reçoit en
+      // attendant : il propose alors « Garder mon compte ». Le téléphone ne reçoit rien.
+      const restore = await issueRestoreToken(device.user_id)
+      await db.query(
+        `UPDATE authenticator_challenges SET status = 'approved', session_token = $1 WHERE id = $2`,
+        [`closing:${restore}`, row.id]
+      )
+      return reply.send({ success: true })
     }
     // Créer une session JWT pour l'utilisateur
     const token = signToken(device.user_id, device.username)
@@ -611,9 +617,13 @@ export default async function authenticatorRoutes(app: FastifyInstance) {
     }
 
     if (await closingOf(userId)) {
-      // Compte fermé (lot B) : Signet n'ouvre pas de session ; pour le garder, se connecter
-      // par mot de passe (la page propose alors de le garder).
-      return reply.code(409).send({ error: 'Compte fermé : connecte-toi avec ton mot de passe pour le garder.', code: 'ACCOUNT_CLOSING' })
+      // Compte fermé (lot B) : même chose, pas de session ; le navigateur reçoit le jeton de retour.
+      const restore = await issueRestoreToken(userId)
+      await db.query(
+        `UPDATE authenticator_challenges SET status = 'approved', session_token = $1, user_id = $2 WHERE id = $3`,
+        [`closing:${restore}`, userId, challengeRow.id]
+      )
+      return reply.send({ success: true, isNewUser: false, username })
     }
     // 4. Créer la session JWT
     const sessionToken = signToken(userId, username)
@@ -691,7 +701,17 @@ export default async function authenticatorRoutes(app: FastifyInstance) {
          RETURNING session_token`,
         [challengeId]
       )
-      if (tokenRows[0]) response.token = tokenRows[0].session_token
+      const got = tokenRows[0]?.session_token as string | undefined
+      if (got?.startsWith('closing:')) {
+        // Compte fermé : pas de session, le jeton de retour et la date (lot B)
+        const { rows: [ch] } = await db.query<{ user_id: string | null }>(
+          `SELECT COALESCE(c.user_id, d.user_id) AS user_id FROM authenticator_challenges c
+             LEFT JOIN authenticator_devices d ON d.id = c.device_id WHERE c.id = $1`, [challengeId]
+        )
+        const closing = ch?.user_id ? await closingOf(ch.user_id) : null
+        return reply.send({ status: 'closing', restore_token: got.slice('closing:'.length), scheduled_for: closing?.scheduled_for ?? null })
+      }
+      if (got) response.token = got
     }
 
     return reply.send(response)
