@@ -302,6 +302,21 @@ describe('POST /api/v1/wiki', () => {
     expect(res.json().slug).toMatch(/architecture-nodyx-/)
   })
 
+  it('accepte un résumé et une catégorie vides (null), comme les envoie le formulaire', async () => {
+    mockModuleEnabled()
+    mockRoleAnd('admin', { rows: [{ id: 'new-page-uuid', slug: 'regler-son-micro-ab12cd34' }], rowCount: 1 })
+
+    const app = await buildApp(app => wikiRoutes(app))
+    const res = await app.inject({
+      method: 'POST', url: '/',
+      headers: { 'content-type': 'application/json', Authorization: `Bearer ${ADMIN_TOKEN}` },
+      payload: { title: 'Régler son micro', content: '<p>Baisse le gain.</p>', excerpt: null, category: null, is_public: true },
+    })
+    expect(res.statusCode).toBe(201)
+    const insert = vi.mocked(db.query).mock.calls.find(c => String(c[0]).includes('INSERT INTO wiki_pages'))
+    expect(insert?.[1]?.slice(3, 5)).toEqual([null, null])
+  })
+
   it('allows moderator to create a page', async () => {
     mockModuleEnabled()
     mockRoleAnd('moderator', { rows: [{ id: 'new-page-uuid', slug: 'architecture-nodyx-cd56ef78' }], rowCount: 1 })
@@ -418,6 +433,28 @@ describe('PATCH /api/v1/wiki/:slug', () => {
       payload: { title: 'My Updated Title' },
     })
     expect(res.statusCode).toBe(200)
+  })
+
+  it('efface le résumé et la catégorie quand on les vide (null)', async () => {
+    mockModuleEnabled()
+    mockPatch(
+      { rows: [{ id: 'page-uuid-1', author_id: 'other-uuid' }], rowCount: 1 },
+      'admin',
+      { rows: [{ slug: FAKE_PAGE.slug }], rowCount: 1 },
+    )
+
+    const app = await buildApp(app => wikiRoutes(app))
+    const res = await app.inject({
+      method: 'PATCH', url: `/${FAKE_PAGE.slug}`,
+      headers: { 'content-type': 'application/json', Authorization: `Bearer ${ADMIN_TOKEN}` },
+      payload: { excerpt: null, category: null },
+    })
+    expect(res.statusCode).toBe(200)
+    const update = vi.mocked(db.query).mock.calls.find(c => String(c[0]).includes('UPDATE wiki_pages SET'))
+    const sql = String(update?.[0]); const params = update?.[1] as unknown[]
+    const pos = (col: string) => Number(new RegExp(`${col} = \\$(\\d+)`).exec(sql)?.[1]) - 1
+    expect(pos('excerpt')).toBeGreaterThanOrEqual(0)
+    expect([params[pos('excerpt')], params[pos('category')]]).toEqual([null, null])
   })
 
   it('allows admin to edit any page', async () => {
