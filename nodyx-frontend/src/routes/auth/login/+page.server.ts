@@ -94,6 +94,7 @@ export const actions: Actions = {
 		if (!res.ok) {
 			return fail(res.status, {
 				error: json.error ?? 'Code incorrect.',
+				code: json.code ?? null,
 				requires_totp: true,
 				totp_pending,
 				redirectTo,
