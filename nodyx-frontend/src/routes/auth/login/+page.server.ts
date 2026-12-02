@@ -55,7 +55,13 @@ export const actions: Actions = {
 
 		if (!res.ok) {
 			// Compte à vérifier : on rend l'adresse tapée, pour que « Renvoyer l'email » sache où l'envoyer
-			return fail(res.status, { error: json.error, code: json.code ?? null, redirectTo, ...(json.code === 'EMAIL_NOT_VERIFIED' ? { email } : {}) });
+			return fail(res.status, {
+				error: json.error, code: json.code ?? null, redirectTo,
+				...(json.code === 'EMAIL_NOT_VERIFIED' ? { email } : {}),
+				// Membre banni (D8) : de quoi effacer son compte, ou, s'il est déjà en fermeture, de quoi l'annuler
+				...(json.code === 'BANNED' && json.erase_token ? { erase_token: json.erase_token as string } : {}),
+				...(json.code === 'BANNED' && json.closing ? { closing: true, scheduled_for: json.scheduled_for as string, restore_token: json.restore_token as string } : {}),
+			});
 		}
 
 		// 2FA Signet — on délègue à l'app Signet (prioritaire)
@@ -124,6 +130,23 @@ export const actions: Actions = {
 		})
 		const json = await res.json().catch(() => ({}))
 		if (!res.ok) return fail(res.status, { error: json.error ?? json.code ?? 'INVALID_TOKEN', code: json.code ?? 'INVALID_TOKEN', redirectTo })
+		// Membre banni (D8) : l'effacement est annulé, mais pas de session
+		if (json.banned) return fail(200, { bannedRestored: true, redirectTo })
 		setCookieAndRedirect(cookies, json.token, redirectTo)
+	},
+
+	/** Membre banni (D8) : demander l'effacement de son compte. */
+	closeBanned: async ({ fetch, request }) => {
+		const form        = await request.formData()
+		const erase_token = form.get('erase_token') as string | null
+		const totp_code   = (form.get('totp_code') as string | null)?.trim() || undefined
+		const redirectTo  = form.get('redirectTo')  as string | null
+		const res  = await apiFetch(fetch, '/auth/close-banned', {
+			method: 'POST',
+			body: JSON.stringify({ erase_token: erase_token ?? '', ...(totp_code ? { totp_code } : {}) })
+		})
+		const json = await res.json().catch(() => ({}))
+		if (!res.ok) return fail(res.status, { error: json.error ?? json.code ?? 'INVALID_TOKEN', code: json.code ?? 'INVALID_TOKEN', redirectTo, ...(json.code === 'TOTP_REQUIRED' || json.code === 'INVALID_TOTP' ? { erase_token } : {}) })
+		return fail(200, { bannedClosed: true, scheduled_for: json.scheduled_for as string, redirectTo })
 	},
 };
