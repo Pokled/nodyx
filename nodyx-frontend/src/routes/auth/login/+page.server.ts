@@ -48,6 +48,11 @@ export const actions: Actions = {
 		});
 		const json = await res.json();
 
+		// Compte fermé (lot B) : identité prouvée, on propose de le garder
+		if (res.status === 409 && json.code === 'ACCOUNT_CLOSING') {
+			return fail(200, { closing: true, scheduled_for: json.scheduled_for as string, restore_token: json.restore_token as string, redirectTo })
+		}
+
 		if (!res.ok) {
 			// Compte à vérifier : on rend l'adresse tapée, pour que « Renvoyer l'email » sache où l'envoyer
 			return fail(res.status, { error: json.error, code: json.code ?? null, redirectTo, ...(json.code === 'EMAIL_NOT_VERIFIED' ? { email } : {}) });
@@ -91,6 +96,10 @@ export const actions: Actions = {
 		})
 		const json = await res.json()
 
+		if (res.status === 409 && json.code === 'ACCOUNT_CLOSING') {
+			return fail(200, { closing: true, scheduled_for: json.scheduled_for as string, restore_token: json.restore_token as string, redirectTo })
+		}
+
 		if (!res.ok) {
 			return fail(res.status, {
 				error: json.error ?? 'Code incorrect.',
@@ -101,6 +110,20 @@ export const actions: Actions = {
 			})
 		}
 
+		setCookieAndRedirect(cookies, json.token, redirectTo)
+	},
+
+	/** « Garder mon compte » : un compte fermé revient, une session s'ouvre (lot B). */
+	restore: async ({ fetch, request, cookies }) => {
+		const form          = await request.formData()
+		const restore_token = form.get('restore_token') as string | null
+		const redirectTo    = form.get('redirectTo')    as string | null
+		const res  = await apiFetch(fetch, '/auth/restore-account', {
+			method: 'POST',
+			body: JSON.stringify({ restore_token: restore_token ?? '' })
+		})
+		const json = await res.json().catch(() => ({}))
+		if (!res.ok) return fail(res.status, { error: json.error ?? json.code ?? 'INVALID_TOKEN', code: json.code ?? 'INVALID_TOKEN', redirectTo })
 		setCookieAndRedirect(cookies, json.token, redirectTo)
 	},
 };

@@ -20,6 +20,7 @@ import jwt from 'jsonwebtoken'
 import { db, redis } from '../config/database'
 import { requireAuth } from '../middleware/auth'
 import { trackSession } from './auth'
+import { closingOf } from '../services/accountClosure'
 import { getClientIp } from '../utils/clientIp'
 
 // JwkPublicKey n'est pas dans lib ES2022 sans DOM — on définit le minimum nécessaire
@@ -439,6 +440,11 @@ export default async function authenticatorRoutes(app: FastifyInstance) {
       return reply.code(401).send({ error: 'Invalid signature', code: 'INVALID_SIGNATURE' })
     }
 
+    if (await closingOf(device.user_id)) {
+      // Compte fermé (lot B) : Signet n'ouvre pas de session ; pour le garder, se connecter
+      // par mot de passe (la page propose alors de le garder).
+      return reply.code(409).send({ error: 'Compte fermé : connecte-toi avec ton mot de passe pour le garder.', code: 'ACCOUNT_CLOSING' })
+    }
     // Créer une session JWT pour l'utilisateur
     const token = signToken(device.user_id, device.username)
     const sessionKey = `session:${token}`
@@ -604,6 +610,11 @@ export default async function authenticatorRoutes(app: FastifyInstance) {
       )
     }
 
+    if (await closingOf(userId)) {
+      // Compte fermé (lot B) : Signet n'ouvre pas de session ; pour le garder, se connecter
+      // par mot de passe (la page propose alors de le garder).
+      return reply.code(409).send({ error: 'Compte fermé : connecte-toi avec ton mot de passe pour le garder.', code: 'ACCOUNT_CLOSING' })
+    }
     // 4. Créer la session JWT
     const sessionToken = signToken(userId, username)
     await redis.setex(`session:${sessionToken}`, SESSION_TTL, userId)

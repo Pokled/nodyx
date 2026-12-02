@@ -68,9 +68,10 @@ export default async function dmRoutes(app: FastifyInstance) {
 
     // Vérifier que l'autre user existe
     const { rows: [target] } = await db.query(
-      `SELECT id, username, avatar FROM users WHERE id = $1`, [userId]
+      `SELECT id, username, avatar FROM users WHERE id = $1 AND deletion_requested_at IS NULL`, [userId]
     )
-    if (!target) return reply.code(404).send({ error: 'User not found' })
+    // Compte fermé (lot B) : on n'ouvre pas de conversation avec quelqu'un qui est parti
+    if (!target) return reply.code(404).send({ error: 'User not found', code: 'USER_NOT_FOUND' })
 
     const conversationId = await findOrCreateConversation(me, userId)
     return reply.send({ conversationId })
