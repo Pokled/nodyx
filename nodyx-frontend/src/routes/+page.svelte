@@ -411,7 +411,7 @@
 			<span class="sg text-[10px] font-black uppercase tracking-[.18em]" style="color: #4ade80">{tFn('home.online_members')}</span>
 		</div>
 		<p class="sg font-black text-4xl tabular-nums" style="color: #fff">{instance.online_count}</p>
-		<span class="text-[10px] mt-auto" style="color: #4b5563">{tFn('common.members_total', { count: instance.member_count.toLocaleString() })}</span>
+		<span class="text-[10px] mt-auto" style="color: #4b5563">{tFn(new Intl.PluralRules($locale).select(instance.member_count) === 'one' ? 'common.members_total_one' : 'common.members_total', { count: instance.member_count.toLocaleString() })}</span>
 	</div>
 
 	<!-- Tile 4 — Chat -->

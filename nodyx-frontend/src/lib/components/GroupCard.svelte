@@ -31,7 +31,7 @@
 		<p class="nx-gcard-ev">{new Intl.DateTimeFormat($locale, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(group.event.starts_at))}{#if group.event.is_cancelled} · <span class="nx-gcard-x">{$t('mention.event_cancelled')}</span>{/if}</p>
 	{/if}
 	{#if group.sample.length}
-		<p class="nx-gcard-who">{group.sample.map(p => p.display_name || p.username).join(', ')}{#if others} {$t('mention.group_card_more', { count: others })}{/if}</p>
+		<p class="nx-gcard-who">{group.sample.map(p => p.display_name || p.username).join(', ')}{#if others} {$t(new Intl.PluralRules($locale).select(others) === 'one' ? 'mention.group_card_more_one' : 'mention.group_card_more', { count: others })}{/if}</p>
 	{:else if !group.event}
 		<p class="nx-gcard-who">{$t('mention.group_card_empty')}</p>
 	{/if}
