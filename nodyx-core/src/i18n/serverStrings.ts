@@ -141,6 +141,41 @@ export function resetEmailStrings(locale: ServerLocale): ResetEmailStrings {
   return RESET_EMAIL[locale]
 }
 
+// E-mail « ton mot de passe vient d'être changé » (CDC compte, lot A) : il prévient le
+// membre si ce n'est pas lui ; il ne contient AUCUN lien (rien à cliquer dans un e-mail
+// d'alerte, on ne donne pas d'idée aux hameçonneurs).
+interface PasswordChangedStrings {
+  subject:   (community: string) => string
+  textBody:  (username: string, community: string) => string
+  htmlTitle: string
+  htmlGreeting: (username: string) => string
+  htmlIntro: string
+  htmlNotYou: string
+}
+
+const PASSWORD_CHANGED: Record<ServerLocale, PasswordChangedStrings> = {
+  fr: {
+    subject:  (c) => `Ton mot de passe a été changé · ${c}`,
+    textBody: (u, c) => `Bonjour ${u},\n\nLe mot de passe de ton compte sur ${c} vient d'être changé.\n\nC'est toi ? Tout va bien, tu n'as rien à faire.\n\nCe n'est pas toi ? Ouvre ${c}, choisis « Mot de passe oublié » sur la page de connexion pour en mettre un nouveau, et préviens l'équipe.\n\nL'équipe ${c}`,
+    htmlTitle:    'Ton mot de passe a été changé',
+    htmlGreeting: (u) => `Bonjour <strong style="color:#c8c4bc;">${u}</strong>,`,
+    htmlIntro:    'Le mot de passe de ton compte vient d\'être changé. C\'est toi ? Tout va bien, tu n\'as rien à faire.',
+    htmlNotYou:   'Ce n\'est pas toi ? Ouvre la communauté, choisis « Mot de passe oublié » sur la page de connexion pour en mettre un nouveau, et préviens l\'équipe.',
+  },
+  en: {
+    subject:  (c) => `Your password was changed · ${c}`,
+    textBody: (u, c) => `Hi ${u},\n\nThe password of your account on ${c} was just changed.\n\nWas it you? All good, nothing to do.\n\nNot you? Open ${c}, choose "Forgot password" on the sign-in page to set a new one, and tell the team.\n\nThe ${c} team`,
+    htmlTitle:    'Your password was changed',
+    htmlGreeting: (u) => `Hi <strong style="color:#c8c4bc;">${u}</strong>,`,
+    htmlIntro:    'The password of your account was just changed. Was it you? All good, nothing to do.',
+    htmlNotYou:   'Not you? Open the community, choose "Forgot password" on the sign-in page to set a new one, and tell the team.',
+  },
+}
+
+export function passwordChangedStrings(locale: ServerLocale): PasswordChangedStrings {
+  return PASSWORD_CHANGED[locale]
+}
+
 export function pushStrings(locale: ServerLocale): PushStrings {
   return PUSH[locale]
 }

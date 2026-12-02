@@ -285,6 +285,60 @@
     let totpLoading   = $state(false)
     let totpSuccess   = $state('')
 
+    // ── Changer son mot de passe (CDC compte, lot A) ─────────────────────────
+    let pwOpen          = $state(false)
+    let pwCurrent       = $state('')
+    let pwNew           = $state('')
+    let pwConfirm       = $state('')
+    let pwTotp          = $state('')
+    let pwLogoutOthers  = $state(true)
+    let pwLoading       = $state(false)
+    let pwError         = $state('')
+    let pwSuccess       = $state('')
+    // Le cœur répond par un code stable : on affiche SA traduction, jamais le texte brut.
+    const PW_ERRORS: Record<string, string> = {
+        WRONG_CURRENT_PASSWORD: 'settings.security.pw.err_current',
+        TOTP_REQUIRED:          'settings.security.pw.err_totp_required',
+        INVALID_TOTP:           'settings.security.pw.err_totp',
+        SAME_PASSWORD:          'settings.security.pw.err_same',
+        RATE_LIMITED:           'settings.security.pw.err_rate',
+        VALIDATION_ERROR:       'settings.security.pw.err_short',
+    }
+
+    function pwReset() {
+        pwOpen = false; pwCurrent = ''; pwNew = ''; pwConfirm = ''; pwTotp = ''; pwLogoutOthers = true; pwError = ''
+    }
+
+    async function pwSubmit(e: Event) {
+        e.preventDefault()
+        const token = (page.data as any).token as string | null
+        if (!token) return
+        const tr = get(t)
+        pwError = ''; pwSuccess = ''
+        if (pwNew.length < 8)      { pwError = tr('settings.security.pw.err_short'); return }
+        if (pwNew !== pwConfirm)   { pwError = tr('settings.security.pw.err_mismatch'); return }
+        pwLoading = true
+        try {
+            const res = await fetch('/api/v1/auth/change-password', {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    current_password: pwCurrent, new_password: pwNew, logout_others: pwLogoutOthers,
+                    ...(totpEnabled ? { totp_code: pwTotp.trim() } : {}),
+                }),
+            })
+            const j = await res.json().catch(() => ({}))
+            if (!res.ok) { pwError = tr(PW_ERRORS[j.code] ?? 'settings.err.generic'); return }
+            const n = Number(j.signed_out ?? 0)
+            pwSuccess = n > 0
+                ? tr(new Intl.PluralRules(get(locale)).select(n) === 'one' ? 'settings.security.pw.success_signed_out_one' : 'settings.security.pw.success_signed_out_other', { count: n })
+                : tr('settings.security.pw.success')
+            pwReset()
+            setTimeout(() => pwSuccess = '', 6000)
+        } catch { pwError = tr('settings.err.server') }
+        finally { pwLoading = false }
+    }
+
     $effect(() => {
         const token = (page.data as any).token as string | null
         if (!token || totpLoaded) return
@@ -820,6 +874,60 @@
             {#if totpSuccess}
             <div class="s-success-banner">{totpSuccess}</div>
             {/if}
+
+            <!-- Mot de passe (CDC compte, lot A) -->
+            {#if pwSuccess}
+            <div class="s-success-banner" role="status">{pwSuccess}</div>
+            {/if}
+            <div class="s-card">
+                <div class="s-row">
+                    <div class="s-row-info">
+                        <div class="s-row-title">{tFn('settings.security.pw.title')}</div>
+                        <div class="s-row-sub">{tFn('settings.security.pw.desc')}</div>
+                    </div>
+                </div>
+                {#if !pwOpen}
+                    <div class="s-row-actions">
+                        <button onclick={() => { pwOpen = true; pwSuccess = '' }} class="s-primary-btn">{tFn('settings.security.pw.open')}</button>
+                    </div>
+                {:else}
+                    <form class="pw-form" onsubmit={pwSubmit}>
+                        <label class="pw-field">
+                            <span class="pw-label">{tFn('settings.security.pw.current')}</span>
+                            <input type="password" class="s-input" autocomplete="current-password" required maxlength="100" bind:value={pwCurrent} />
+                        </label>
+                        <label class="pw-field">
+                            <span class="pw-label">{tFn('settings.security.pw.new')}</span>
+                            <input type="password" class="s-input" autocomplete="new-password" required maxlength="100" bind:value={pwNew} />
+                            <span class="s-hint-text">{tFn('settings.security.pw.new_hint')}</span>
+                        </label>
+                        <label class="pw-field">
+                            <span class="pw-label">{tFn('settings.security.pw.confirm')}</span>
+                            <input type="password" class="s-input" autocomplete="new-password" required maxlength="100" bind:value={pwConfirm} />
+                        </label>
+                        {#if totpEnabled}
+                        <label class="pw-field">
+                            <span class="pw-label">{tFn('settings.security.pw.totp')}</span>
+                            <input type="text" class="s-input totp-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" bind:value={pwTotp} />
+                        </label>
+                        {/if}
+                        <label class="pw-check">
+                            <input type="checkbox" bind:checked={pwLogoutOthers} />
+                            <span>
+                                <span class="pw-label">{tFn('settings.security.pw.logout_others')}</span>
+                                <span class="s-hint-text">{tFn('settings.security.pw.logout_others_hint')}</span>
+                            </span>
+                        </label>
+                        {#if pwError}
+                            <div class="s-error-banner" role="alert">{pwError}</div>
+                        {/if}
+                        <div class="s-row-actions">
+                            <button type="submit" disabled={pwLoading} class="s-primary-btn">{pwLoading ? '…' : tFn('settings.security.pw.submit')}</button>
+                            <button type="button" onclick={pwReset} class="s-ghost-btn">{tFn('common.cancel')}</button>
+                        </div>
+                    </form>
+                {/if}
+            </div>
 
             <!-- État idle -->
             {#if totpStep === 'idle'}
@@ -1750,6 +1858,13 @@
     transition: border-color 150ms;
 }
 .s-input::placeholder { color: var(--nx-text-muted); }
+/* Mot de passe (CDC compte, lot A) */
+.pw-form  { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; max-width: 420px; }
+.pw-field { display: flex; flex-direction: column; gap: 6px; }
+.pw-label { font-size: 13px; font-weight: 600; color: var(--nx-text); }
+.pw-check { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.pw-check > span { display: flex; flex-direction: column; gap: 2px; }
+.pw-check input { margin-top: 3px; }
 .s-input:focus { border-color: rgb(var(--nx-accent-rgb) / 0.5); background: color-mix(in srgb, var(--nx-text) 6%, transparent); }
 
 /* ── Banners ─────────────────────────────────────────────────────────────── */

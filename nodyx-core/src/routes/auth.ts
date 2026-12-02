@@ -10,10 +10,11 @@ import { rateLimit } from '../middleware/rateLimit'
 import { requireAuth } from '../middleware/auth'
 import * as UserModel from '../models/user'
 import { toSelfUser } from '../utils/publicUser'
-import { isSmtpConfigured, sendPasswordResetEmail, sendVerificationEmail } from '../services/emailService'
+import { isSmtpConfigured, sendPasswordResetEmail, sendVerificationEmail, sendPasswordChangedEmail } from '../services/emailService'
 import { resolveServerLocale } from '../i18n/serverStrings'
-import { getUserTotp, TOTP_PENDING_TTL } from './totp'
+import { getUserTotp, verifyTotp, TOTP_PENDING_TTL } from './totp'
 import { getClientIp, estPubliquementRoutable } from '../utils/clientIp'
+import { io } from '../socket/io'
 import { countActiveMembers } from '../models/memberCount'
 import { setBanMark } from '../services/octoguard/bans'
 import { announceMember } from '../services/webhooks/announce'
@@ -111,6 +112,33 @@ export async function invalidateUserSessions(userId: string): Promise<void> {
   } else {
     await redis.del(indexKey)
   }
+}
+
+/** Ferme les connexions en direct (Socket.IO) du membre, sauf celle ouverte avec
+ *  `keepToken`. Couper la session dans Redis bloque les REQUÊTES, pas une connexion déjà
+ *  ouverte : sans ça, un appareil « déconnecté » recevait encore le chat en direct. */
+async function disconnectLiveSockets(userId: string, keepToken: string | null): Promise<void> {
+  if (!io) return
+  const sockets = await io.in(`user:${userId}`).fetchSockets().catch(() => [])
+  for (const s of sockets) {
+    if (keepToken && (s.handshake.auth as { token?: string })?.token === keepToken) continue
+    s.emit('session:revoked')
+    s.disconnect(true)
+  }
+}
+
+/** Coupe toutes les sessions du membre SAUF celle qu'il utilise (changement de mot de
+ *  passe : « déconnecter mes autres appareils »), connexions en direct comprises.
+ *  Rend le nombre de sessions coupées. */
+export async function revokeOtherSessions(userId: string, keepToken: string): Promise<number> {
+  const indexKey = `user_sessions:${userId}`
+  const others = (await redis.smembers(indexKey)).filter((t: string) => t !== keepToken)
+  if (others.length > 0) {
+    await redis.del(...others.map((t: string) => `session:${t}`))
+    await redis.srem(indexKey, ...others)
+  }
+  await disconnectLiveSockets(userId, keepToken)
+  return others.length
 }
 
 /** Ce qu'un pseudo ne peut pas contenir : de quoi écrire du HTML, des
@@ -623,10 +651,76 @@ export default async function authRoutes(app: FastifyInstance) {
       [hashedPassword, userId]
     )
 
-    // Invalider toutes les sessions actives de l'utilisateur
+    // Invalider toutes les sessions actives de l'utilisateur, connexions en direct comprises
     await invalidateUserSessions(userId)
+    await disconnectLiveSockets(userId, null)
 
     return reply.send({ message: 'Mot de passe réinitialisé. Tu peux te connecter.' })
+  })
+
+  // ── Changer son mot de passe, connecté (CDC compte, lot A) ─────────────────
+  // POST /api/v1/auth/change-password
+  // Mot de passe actuel obligatoire (un ordinateur resté ouvert ne suffit pas), code 2FA
+  // s'il est activé (D6). « Déconnecter mes autres appareils » coché par défaut côté page :
+  // la session en cours reste ouverte. E-mail d'alerte si l'instance a un SMTP. Sans SMTP,
+  // c'était le SEUL moyen de changer de mot de passe qui manquait (constat du 02/12).
+  app.post('/change-password', {
+    preHandler: [rateLimit, requireAuth, validate({ body: z.object({
+      current_password: z.string().min(1).max(100),
+      new_password:     z.string().min(8).max(100),
+      totp_code:        z.string().max(10).optional(),
+      logout_others:    z.boolean().optional(),
+    }) })],
+  }, async (request, reply) => {
+    const { current_password, new_password, totp_code, logout_others = true } = request.body as {
+      current_password: string; new_password: string; totp_code?: string; logout_others?: boolean
+    }
+    const userId = request.user!.userId
+
+    // Limite propre à ce formulaire : 5 essais / 15 min / membre (deviner le mot de passe
+    // actuel depuis une session volée ne doit pas être gratuit).
+    const rateKey = `pwchange_rate:${userId}`
+    const tries = await redis.incr(rateKey)
+    if (tries === 1) await redis.expire(rateKey, 15 * 60)
+    if (tries > 5) {
+      reply.header('Retry-After', String(15 * 60))
+      return reply.code(429).send({ error: 'Trop d\'essais. Réessaie dans 15 minutes.', code: 'RATE_LIMITED' })
+    }
+
+    const { rows: [user] } = await db.query<{ password: string; email: string; username: string; locale: string | null; is_system: boolean }>(
+      `SELECT password, email, username, locale, is_system FROM users WHERE id = $1`, [userId]
+    )
+    if (!user || user.is_system) return reply.code(403).send({ error: 'Access denied', code: 'FORBIDDEN' })
+
+    if (!(await UserModel.verifyPassword(current_password, user.password))) {
+      return reply.code(400).send({ error: 'Mot de passe actuel incorrect.', code: 'WRONG_CURRENT_PASSWORD' })
+    }
+
+    const { totp_enabled, totp_secret } = await getUserTotp(userId)
+    if (totp_enabled && totp_secret) {
+      if (!totp_code) return reply.code(400).send({ error: 'Code 2FA requis.', code: 'TOTP_REQUIRED' })
+      if (!(await verifyTotp(totp_code.trim(), totp_secret))) {
+        return reply.code(400).send({ error: 'Code 2FA incorrect.', code: 'INVALID_TOTP' })
+      }
+    }
+
+    if (await UserModel.verifyPassword(new_password, user.password)) {
+      return reply.code(400).send({ error: 'Le nouveau mot de passe est identique à l\'actuel.', code: 'SAME_PASSWORD' })
+    }
+
+    const hash = await UserModel.hashPassword(new_password)
+    await db.query(`UPDATE users SET password = $1, updated_at = NOW() WHERE id = $2`, [hash, userId])
+    // Un lien « mot de passe oublié » encore valide ne doit plus pouvoir écraser le nouveau.
+    await db.query(`UPDATE password_resets SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL`, [userId])
+    await redis.del(rateKey)
+
+    const token = request.headers.authorization!.slice(7)
+    const signedOut = logout_others ? await revokeOtherSessions(userId, token) : 0
+
+    const locale = resolveServerLocale(user.locale, process.env.NODYX_COMMUNITY_LANGUAGE)
+    sendPasswordChangedEmail({ to: user.email, username: user.username, locale }).catch(() => {})
+
+    return reply.send({ ok: true, signed_out: signedOut })
   })
 
   // ── Vérification email ────────────────────────────────────────────────────
