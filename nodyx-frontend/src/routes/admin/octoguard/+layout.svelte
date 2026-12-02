@@ -14,9 +14,9 @@
 	{@render children?.()}
 {:else}
 	<div class="og-legacy">
-		<main class="og-legacy-main">
+		<div class="og-legacy-main">
 			{@render children?.()}
-		</main>
+		</div>
 	</div>
 {/if}
 
