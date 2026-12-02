@@ -130,6 +130,10 @@
 	// « Je ne peux pas » étaient comptés et listés avec eux.
 	const coming = $derived((data.attendees ?? []).filter((a: any) => a.status === 'going' || a.status === 'maybe')
 		.sort((a: any, b: any) => (a.status === b.status ? 0 : a.status === 'going' ? -1 : 1)));
+	// Le compteur ne compte que ceux qui viennent : ceux qui hésitent ont leur propre ligne,
+	// sinon « Participants 3 » s'affichait au-dessus de 4 noms (vu au labo, 01/12).
+	const goingList = $derived(coming.filter((a: any) => a.status === 'going'));
+	const maybeList = $derived(coming.filter((a: any) => a.status === 'maybe'));
 </script>
 
 <svelte:head>
@@ -306,27 +310,34 @@
 			<div class="rounded-2xl border border-[var(--nx-border)] bg-[var(--nx-surface)]/50 px-5 py-5">
 				<h2 class="text-sm font-semibold text-[var(--nx-text-muted)] uppercase tracking-wider mb-4">
 					{tFn('event.participants')}
-					<span class="ml-2 px-2 py-0.5 rounded-full bg-[var(--nx-surface-raised)] text-[var(--nx-text)] text-xs font-normal">{ev.going_count}</span>
+					<span class="ml-2 px-2 py-0.5 rounded-full bg-[var(--nx-surface-raised)] text-[var(--nx-text)] text-xs font-normal">{goingList.length}</span>
 				</h2>
-				<div class="flex flex-wrap gap-2">
-					{#each coming as a (a.id)}
-						<a href="/users/{a.username}"
-						   class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--nx-surface-raised)] border border-[var(--nx-border)]/50 hover:border-[var(--nx-border)] transition-colors"
-						   title={a.username + ': ' + (a.status === 'going' ? tFn('event.rsvp_going_short') : a.status === 'maybe' ? tFn('event.rsvp_maybe_short') : tFn('event.rsvp_absent_short'))}>
-							{#if a.avatar}
-								<img src={a.avatar} alt="" class="w-5 h-5 rounded-full object-cover"/>
-							{:else}
-								<div class="w-5 h-5 rounded-full bg-[var(--nx-border)] flex items-center justify-center text-[10px] text-[var(--nx-text-muted)] font-medium">
-									{a.username[0].toUpperCase()}
-								</div>
-							{/if}
-							<span class="text-xs text-[var(--nx-text)]">{a.username}</span>
-							{#if a.status === 'maybe'}
-								<span class="text-[10px] text-amber-500 font-bold">?</span>
-							{/if}
-						</a>
-					{/each}
-				</div>
+				{#snippet chips(list: any[])}
+					<div class="flex flex-wrap gap-2">
+						{#each list as a (a.id)}
+							<a href="/users/{a.username}"
+							   class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--nx-surface-raised)] border border-[var(--nx-border)]/50 hover:border-[var(--nx-border)] transition-colors"
+							   title={a.username + ': ' + (a.status === 'going' ? tFn('event.rsvp_going_short') : a.status === 'maybe' ? tFn('event.rsvp_maybe_short') : tFn('event.rsvp_absent_short'))}>
+								{#if a.avatar}
+									<img src={a.avatar} alt="" class="w-5 h-5 rounded-full object-cover"/>
+								{:else}
+									<div class="w-5 h-5 rounded-full bg-[var(--nx-border)] flex items-center justify-center text-[10px] text-[var(--nx-text-muted)] font-medium">
+										{a.username[0].toUpperCase()}
+									</div>
+								{/if}
+								<span class="text-xs text-[var(--nx-text)]">{a.username}</span>
+							</a>
+						{/each}
+					</div>
+				{/snippet}
+				{#if goingList.length}{@render chips(goingList)}{/if}
+				{#if maybeList.length}
+					<h3 class="text-xs font-semibold text-[var(--nx-text-muted)] {goingList.length ? 'mt-4' : ''} mb-2">
+						{tFn('event.rsvp_maybe')}
+						<span class="ml-1.5 px-2 py-0.5 rounded-full bg-[var(--nx-surface-raised)] text-[var(--nx-text)] font-normal">{maybeList.length}</span>
+					</h3>
+					{@render chips(maybeList)}
+				{/if}
 			</div>
 		{/if}
 	</div>
@@ -422,15 +433,8 @@
 			<div class="rounded-2xl border border-[var(--nx-border)] bg-[var(--nx-surface)]/60 px-5 py-4">
 				<h3 class="text-sm font-semibold text-[var(--nx-text)] mb-3">{tFn('event.my_rsvp')}</h3>
 
-				{#if me}
-					<div class="mb-3 px-3 py-2 rounded-xl border text-xs font-medium text-center
-					           {me === 'going' ? 'bg-[color-mix(in_srgb,var(--nx-ok)_12%,transparent)] border-[color-mix(in_srgb,var(--nx-ok)_40%,transparent)] text-[var(--nx-ok)]'
-					           : me === 'maybe' ? 'bg-[color-mix(in_srgb,var(--nx-warn)_12%,transparent)] border-[color-mix(in_srgb,var(--nx-warn)_40%,transparent)] text-[var(--nx-warn)]'
-					           : 'bg-[var(--nx-surface-raised)] border-[var(--nx-border)] text-[var(--nx-text-muted)]'}">
-						{me === 'going' ? '✓ ' + tFn('event.rsvp_going') : me === 'maybe' ? '? ' + tFn('event.rsvp_maybe') : '✗ ' + tFn('event.rsvp_cant')}
-					</div>
-				{/if}
-
+				<!-- La réponse se lit sur le bouton choisi (signe + couleur). Complet : plus de
+				     boutons, la réponse est alors rappelée ici, seule trace qu'il en reste. -->
 				{#if !isFull() || me === 'going'}
 					<div class="space-y-2">
 						{#each [['going',tFn('event.rsvp_going'),'bg-emerald-600 hover:bg-emerald-500'], ['maybe',tFn('event.rsvp_maybe'),'bg-amber-600/80 hover:bg-amber-500'], ['not_going',tFn('event.rsvp_cant'),'bg-gray-700 hover:bg-gray-600']] as [status, label, cls]}
@@ -439,12 +443,15 @@
 								<button type="submit"
 								        class="w-full py-2.5 rounded-xl text-xs font-medium transition-colors text-[var(--nx-text)]
 								               {me === status ? `${cls} ring-2 ring-white/20` : 'bg-[var(--nx-surface-raised)] hover:bg-[var(--nx-border)] border border-[var(--nx-border)]'}">
-									{label}
+									{me === status ? (status === 'going' ? '✓ ' : status === 'maybe' ? '? ' : '✗ ') : ''}{label}
 								</button>
 							</form>
 						{/each}
 					</div>
 				{:else}
+					{#if me}
+						<p class="text-xs font-medium text-center text-[var(--nx-text)]">{me === 'maybe' ? '? ' + tFn('event.rsvp_maybe') : '✗ ' + tFn('event.rsvp_cant')}</p>
+					{/if}
 					<p class="text-xs text-[var(--nx-bad)] text-center py-2">{tFn('event.full')}</p>
 				{/if}
 
