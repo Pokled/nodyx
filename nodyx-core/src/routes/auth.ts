@@ -13,9 +13,9 @@ import { toSelfUser } from '../utils/publicUser'
 import { isSmtpConfigured, sendPasswordResetEmail, sendVerificationEmail, sendPasswordChangedEmail } from '../services/emailService'
 import { resolveServerLocale } from '../i18n/serverStrings'
 import { getUserTotp, verifyTotp, TOTP_PENDING_TTL } from './totp'
-import { trackSession, SESSION_TTL } from '../services/sessions'
+import { trackSession, SESSION_TTL, invalidateUserSessions, disconnectLiveSockets, openSession } from '../services/sessions'
+import { closingOf, closeAccount, restoreAccount, consumeRestoreToken, closingResponse } from '../services/accountClosure'
 import { getClientIp, estPubliquementRoutable } from '../utils/clientIp'
-import { io } from '../socket/io'
 import { countActiveMembers } from '../models/memberCount'
 import { setBanMark } from '../services/octoguard/bans'
 import { announceMember } from '../services/webhooks/announce'
@@ -102,28 +102,9 @@ async function registerRateLimit(request: FastifyRequest, reply: FastifyReply): 
 // pour les appelants existants (authenticator.ts).
 export { trackSession }
 
-export async function invalidateUserSessions(userId: string): Promise<void> {
-  const indexKey = `user_sessions:${userId}`
-  const tokens = await redis.smembers(indexKey)
-  if (tokens.length > 0) {
-    await redis.del(...tokens.map((t: string) => `session:${t}`), indexKey)
-  } else {
-    await redis.del(indexKey)
-  }
-}
-
-/** Ferme les connexions en direct (Socket.IO) du membre, sauf celle ouverte avec
- *  `keepToken`. Couper la session dans Redis bloque les REQUÊTES, pas une connexion déjà
- *  ouverte : sans ça, un appareil « déconnecté » recevait encore le chat en direct. */
-async function disconnectLiveSockets(userId: string, keepToken: string | null): Promise<void> {
-  if (!io) return
-  const sockets = await io.in(`user:${userId}`).fetchSockets().catch(() => [])
-  for (const s of sockets) {
-    if (keepToken && (s.handshake.auth as { token?: string })?.token === keepToken) continue
-    s.emit('session:revoked')
-    s.disconnect(true)
-  }
-}
+// invalidateUserSessions et disconnectLiveSockets vivent dans services/sessions.ts
+// (02/12, lot B : le service de fermeture de compte en a besoin) ; réexportés ici.
+export { invalidateUserSessions }
 
 /** Coupe toutes les sessions du membre SAUF celle qu'il utilise (changement de mot de
  *  passe : « déconnecter mes autres appareils »), connexions en direct comprises.
@@ -464,6 +445,10 @@ export default async function authRoutes(app: FastifyInstance) {
       return reply.send({ requires_totp: true, totp_pending: pendingId })
     }
 
+    // Compte fermé (lot B) : pas de session ; on propose de le garder (jeton de retour)
+    const closing = await closingOf(user.id)
+    if (closing) return reply.code(409).send(await closingResponse(user.id, closing))
+
     const token = signToken(user.id, user.username)
     await redis.set(`session:${token}`, user.id, 'EX', SESSION_TTL)
     await trackSession(user.id, token)
@@ -719,6 +704,71 @@ export default async function authRoutes(app: FastifyInstance) {
     sendPasswordChangedEmail({ to: user.email, username: user.username, locale }).catch(() => {})
 
     return reply.send({ ok: true, signed_out: signedOut })
+  })
+
+  // ── Fermer son compte (CDC compte, lot B) ─────────────────────────────────
+  // POST /api/v1/auth/close-account
+  // Mot de passe, et code 2FA s'il est activé (D6). La propriétaire ne peut pas partir tant
+  // que le transfert de propriété n'existe pas (B5). Jour 0 : fermé, 7 jours pour revenir.
+  app.post('/close-account', {
+    preHandler: [rateLimit, requireAuth, validate({ body: z.object({
+      password:  z.string().min(1).max(100),
+      totp_code: z.string().max(10).optional(),
+    }) })],
+  }, async (request, reply) => {
+    const { password, totp_code } = request.body as { password: string; totp_code?: string }
+    const userId = request.user!.userId
+
+    const rateKey = `close_rate:${userId}`
+    const tries = await redis.incr(rateKey)
+    if (tries === 1) await redis.expire(rateKey, 15 * 60)
+    if (tries > 5) {
+      reply.header('Retry-After', String(15 * 60))
+      return reply.code(429).send({ error: 'Trop d\'essais. Réessaie dans 15 minutes.', code: 'RATE_LIMITED' })
+    }
+
+    const { rows: [user] } = await db.query<{ password: string; is_system: boolean }>(
+      `SELECT password, is_system FROM users WHERE id = $1`, [userId]
+    )
+    if (!user || user.is_system) return reply.code(403).send({ error: 'Access denied', code: 'FORBIDDEN' })
+
+    const { rows: owned } = await db.query(`SELECT 1 FROM communities WHERE owner_id = $1 LIMIT 1`, [userId])
+    if (owned.length > 0) {
+      return reply.code(409).send({ error: 'La propriétaire doit d\'abord confier la communauté.', code: 'OWNER_MUST_TRANSFER' })
+    }
+
+    if (!(await UserModel.verifyPassword(password, user.password))) {
+      return reply.code(400).send({ error: 'Mot de passe incorrect.', code: 'WRONG_CURRENT_PASSWORD' })
+    }
+    const { totp_enabled, totp_secret } = await getUserTotp(userId)
+    if (totp_enabled && totp_secret) {
+      if (!totp_code) return reply.code(400).send({ error: 'Code 2FA requis.', code: 'TOTP_REQUIRED' })
+      if (!(await verifyTotp(totp_code.trim(), totp_secret))) {
+        return reply.code(400).send({ error: 'Code 2FA incorrect.', code: 'INVALID_TOTP' })
+      }
+    }
+
+    await redis.del(rateKey)
+    const closing = await closeAccount(userId)
+    return reply.send({ ok: true, scheduled_for: closing.scheduled_for })
+  })
+
+  // ── Garder son compte (retour dans les 7 jours) ────────────────────────────
+  // POST /api/v1/auth/restore-account
+  // Le jeton de retour n'est remis qu'à une porte de connexion, identité prouvée (mot de
+  // passe, et 2FA ou Signet). Un seul usage. Le compte retrouve sa place, une session s'ouvre.
+  app.post('/restore-account', {
+    preHandler: [rateLimit, validate({ body: z.object({ restore_token: z.string().max(100) }) })],
+  }, async (request, reply) => {
+    const { restore_token } = request.body as { restore_token: string }
+    const userId = await consumeRestoreToken(restore_token)
+    if (!userId) return reply.code(400).send({ error: 'Lien expiré. Reconnecte-toi.', code: 'INVALID_TOKEN' })
+    if (!(await restoreAccount(userId))) return reply.code(400).send({ error: 'Ce compte n\'est plus en fermeture.', code: 'NOT_CLOSING' })
+
+    const { rows: [u] } = await db.query<{ username: string }>(`SELECT username FROM users WHERE id = $1`, [userId])
+    const token = signToken(userId, u.username)
+    await openSession(userId, token)
+    return reply.send({ ok: true, token })
   })
 
   // ── Vérification email ────────────────────────────────────────────────────

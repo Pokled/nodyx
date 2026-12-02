@@ -926,6 +926,21 @@ export function registerSocketIO(server: Server): void {
         )
         if (!part) return
 
+        // Lot B : dans une conversation à deux, si l'autre a fermé son compte, on ne lui écrit
+        // plus. La conversation reste lisible (D2).
+        const { rows: [gone] } = await db.query(
+          `SELECT 1 FROM dm_conversations c
+             JOIN dm_participants p ON p.conversation_id = c.id AND p.user_id <> $2
+             JOIN users u ON u.id = p.user_id
+            WHERE c.id = $1 AND c.is_group = false AND u.deletion_requested_at IS NOT NULL
+            LIMIT 1`,
+          [data.conversationId, userId]
+        )
+        if (gone) {
+          socket.emit('chat:blocked', { reason: 'participant_gone' })
+          return
+        }
+
         // Bouclier anti-raid (D21b) : un compte tout neuf n'envoie pas de message
         // privé pendant le bouclier (un raid passe souvent par des MP en masse)
         if (!(await charterGate(userId)).allow) {

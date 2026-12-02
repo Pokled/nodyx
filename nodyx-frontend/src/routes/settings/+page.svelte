@@ -305,6 +305,40 @@
         VALIDATION_ERROR:       'settings.security.pw.err_short',
     }
 
+    // ── Supprimer son compte (CDC compte, lot B) ─────────────────────────────
+    let closePw      = $state('')
+    let closeTotp    = $state('')
+    let closeLoading = $state(false)
+    let closeError   = $state('')
+    let closedUntil  = $state<string | null>(null)
+    const isOwner    = $derived((page.data.user as { role?: string } | null)?.role === 'owner')
+    const CLOSE_ERRORS: Record<string, string> = {
+        WRONG_CURRENT_PASSWORD: 'settings.account.err_password',
+        TOTP_REQUIRED:          'settings.security.pw.err_totp_required',
+        INVALID_TOTP:           'settings.security.pw.err_totp',
+        RATE_LIMITED:           'settings.security.pw.err_rate',
+        OWNER_MUST_TRANSFER:    'settings.account.owner_text',
+    }
+    async function closeSubmit(e: Event) {
+        e.preventDefault()
+        const token = (page.data as any).token as string | null
+        if (!token) return
+        const tr = get(t)
+        closeError = ''; closeLoading = true
+        try {
+            const res = await fetch('/api/v1/auth/close-account', {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: closePw, ...(totpEnabled ? { totp_code: closeTotp.trim() } : {}) }),
+            })
+            const j = await res.json().catch(() => ({}))
+            if (!res.ok) { closeError = tr(CLOSE_ERRORS[j.code] ?? 'settings.err.generic'); return }
+            closedUntil = new Date(j.scheduled_for).toLocaleDateString(get(locale), { day: 'numeric', month: 'long' })
+            closePw = ''; closeTotp = ''
+        } catch { closeError = tr('settings.err.server') }
+        finally { closeLoading = false }
+    }
+
     function pwReset() {
         pwOpen = false; pwCurrent = ''; pwNew = ''; pwConfirm = ''; pwTotp = ''; pwLogoutOthers = true; pwError = ''
     }
@@ -616,6 +650,16 @@
                 {:else if totpLoaded}
                     <span class="sb-badge-dot" style="background:#6b7280"></span>
                 {/if}
+            </button>
+
+            <button class="sb-item {activeSection === 'account' ? 'active' : ''}"
+                    onclick={() => activeSection = 'account'}>
+                <span class="sb-icon" style="background: color-mix(in srgb, var(--nx-bad) 10%, transparent); color: var(--nx-bad)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>
+                    </svg>
+                </span>
+                <span class="sb-label">{tFn('settings.account.label')}</span>
             </button>
 
             <button class="sb-item {activeSection === 'encryption' ? 'active' : ''}"
@@ -1051,6 +1095,63 @@
                     {tFn('settings.security.2fa.privacy')}
                 </p>
             </div>
+        </div>
+        {/if}
+
+        <!-- ═══ SUPPRIMER MON COMPTE (CDC compte, lot B) ═════════════════════ -->
+        {#if activeSection === 'account' && page.data.user}
+        <div class="s-pane" style="--accent: var(--nx-bad); --accent-bg: color-mix(in srgb, var(--nx-bad) 7%, transparent); --accent-border: color-mix(in srgb, var(--nx-bad) 18%, transparent)">
+            <div class="s-pane-header">
+                <div class="s-pane-icon" style="background: var(--accent-bg); border-color: var(--accent-border); color: var(--accent)">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+                </div>
+                <div>
+                    <h2 class="s-pane-title">{tFn('settings.account.title')}</h2>
+                    <p class="s-pane-desc">{tFn('settings.account.desc')}</p>
+                </div>
+            </div>
+
+            {#if closedUntil}
+                <div class="s-card" role="status">
+                    <p class="s-row-title">{tFn('settings.account.closed_title')}</p>
+                    <p class="s-row-sub" style="margin-bottom:14px">{tFn('settings.account.closed_text', { date: closedUntil })}</p>
+                    <form method="POST" action="/auth/logout"><button type="submit" class="s-primary-btn">{tFn('settings.account.closed_leave')}</button></form>
+                </div>
+            {:else if isOwner}
+                <div class="s-card">
+                    <p class="s-row-title">{tFn('settings.account.owner_title')}</p>
+                    <p class="s-row-sub">{tFn('settings.account.owner_text')}</p>
+                </div>
+            {:else}
+                <div class="s-card">
+                    <p class="s-row-sub" style="margin-bottom:12px">{tFn('settings.account.intro')}</p>
+                    <p class="s-row-title">{tFn('settings.account.goes_title')}</p>
+                    <p class="s-row-sub" style="margin-bottom:12px">{tFn('settings.account.goes_text')}</p>
+                    <p class="s-row-title">{tFn('settings.account.stays_title')}</p>
+                    <p class="s-row-sub">{tFn('settings.account.stays_text')}</p>
+                </div>
+                <div class="s-card" style="border-color: color-mix(in srgb, var(--nx-bad) 25%, transparent)">
+                    <form class="pw-form" onsubmit={closeSubmit}>
+                        <label class="pw-field">
+                            <span class="pw-label">{tFn('settings.account.password')}</span>
+                            <input type="password" class="s-input" autocomplete="current-password" required maxlength="100" bind:value={closePw} />
+                        </label>
+                        {#if totpEnabled}
+                        <label class="pw-field">
+                            <span class="pw-label">{tFn('settings.security.pw.totp')}</span>
+                            <input type="text" class="s-input totp-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" bind:value={closeTotp} />
+                        </label>
+                        {/if}
+                        {#if closeError}<div class="s-error-banner" role="alert">{closeError}</div>{/if}
+                        <div class="s-row-actions">
+                            <button type="submit" disabled={closeLoading || !closePw} class="s-primary-btn"
+                                    style="background: color-mix(in srgb, var(--nx-bad) 15%, transparent); color: var(--nx-bad); border-color: color-mix(in srgb, var(--nx-bad) 35%, transparent)">
+                                {closeLoading ? '…' : tFn('settings.account.submit')}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            {/if}
         </div>
         {/if}
 

@@ -22,6 +22,8 @@ export function blockedMessage(tFn: T, p: BlockedPayload | null | undefined, for
 	if (reason === 'muted') {
 		return og?.expires_at ? tFn('chat.muted_until', { date: formatDate(og.expires_at) }) : tFn('chat.muted')
 	}
+	// Message privé à quelqu'un qui a fermé son compte (lot B) : la conversation reste lisible
+	if (reason === 'participant_gone') return tFn('dm.participant_gone')
 	if (og?.i18n_key) return octoguardMessage(tFn, og.i18n_key)
 	if (reason === 'channel_read_only') return tFn('chat.blocked_read_only')
 	if (reason === 'game_locked') return tFn('chat.game_locked')

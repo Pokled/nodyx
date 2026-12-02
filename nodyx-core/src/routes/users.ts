@@ -367,6 +367,7 @@ export default async function userRoutes(app: FastifyInstance) {
        LEFT JOIN community_grades g ON g.id = cm.grade_id
        WHERE u.username = $1
          AND u.is_system = false
+         AND u.deletion_requested_at IS NULL   -- compte fermé (lot B) : plus de profil
        LIMIT 1`,
       [username]
     )

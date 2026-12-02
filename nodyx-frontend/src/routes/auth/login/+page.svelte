@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { t } from '$lib/i18n'
+	import { t, locale } from '$lib/i18n'
 	import type { ActionData, PageData } from './$types';
 	import { enhance } from '$app/forms';
 	import { untrack } from 'svelte';
@@ -18,6 +18,7 @@
 		EMAIL_NOT_VERIFIED:  'auth.email_not_verified',
 		INVALID_TOTP:        'auth.login.err_invalid_totp',
 		SESSION_EXPIRED:     'auth.login.err_session_expired',
+		INVALID_TOKEN:       'auth.closing.err_expired',
 	}
 	const errText = $derived(form?.error ? tFn(LOGIN_ERRORS[(form as { code?: string | null }).code ?? ''] ?? 'auth.login.err_generic') : '')
 
@@ -349,7 +350,22 @@
 				</div>
 			{/if}
 
-			{#if form?.requires_signet}
+			{#if form?.closing}
+				<!-- ── Compte fermé (lot B) : le garder, ou le laisser partir ─────────── -->
+				{@const quand = new Date(form.scheduled_for).toLocaleDateString($locale, { day: 'numeric', month: 'long' })}
+				<div class="rounded-lg border p-6" style="border-color: color-mix(in srgb, var(--nx-warn) 35%, transparent); background: color-mix(in srgb, var(--nx-warn) 6%, transparent)">
+					<h2 class="text-base font-semibold text-[var(--nx-text)] mb-2">{tFn('auth.closing.title', { date: quand })}</h2>
+					<p class="text-sm text-[var(--nx-text-muted)] mb-5">{tFn('auth.closing.text')}</p>
+					<form method="POST" action="?/restore" class="mb-3">
+						<input type="hidden" name="restore_token" value={form.restore_token} />
+						<input type="hidden" name="redirectTo" value={form.redirectTo ?? data.redirectTo} />
+						<button type="submit" class="w-full py-2.5 rounded-lg bg-[var(--nx-header-accent)] text-white text-sm font-semibold">{tFn('auth.closing.keep')}</button>
+					</form>
+					<a href="/" class="block text-center text-sm text-[var(--nx-text-muted)] underline">{tFn('auth.closing.let_go')}</a>
+					<p class="mt-3 text-xs text-[var(--nx-text-muted)] text-center">{tFn('auth.closing.let_go_hint', { date: quand })}</p>
+				</div>
+
+			{:else if form?.requires_signet}
 				<!-- ── Étape 2 : approbation Signet ─────────────────────────────────── -->
 				<div class="rounded-lg border p-6"
 					style="border-color: color-mix(in srgb, var(--nx-warn) 30%, transparent); background: color-mix(in srgb, var(--nx-warn) 4%, transparent)">
@@ -562,7 +578,7 @@
 			{/if}
 
 			<!-- ── Nodyx Signet (passwordless) — masqué pendant le flow 2FA Signet ── -->
-			{#if !form?.requires_signet}
+			{#if !form?.requires_signet && !form?.closing}
 			<div class="mt-8">
 				<div class="flex items-center gap-3 mb-4">
 					<div class="flex-1 h-px bg-[var(--nx-surface-raised)]"></div>
