@@ -5,6 +5,8 @@
 	import { untrack } from 'svelte';
 
 	const tFn = $derived($t)
+
+	let { data, form }: { data: PageData; form: ActionData } = $props();
 	// Erreurs de connexion : le cœur envoie un code stable, on affiche SA traduction, jamais
 	// le texte brut du serveur (avant : « Invalid credentials » en anglais pour un francophone).
 	// Code inconnu : message générique traduit.
@@ -18,8 +20,6 @@
 		SESSION_EXPIRED:     'auth.login.err_session_expired',
 	}
 	const errText = $derived(form?.error ? tFn(LOGIN_ERRORS[(form as { code?: string | null }).code ?? ''] ?? 'auth.login.err_generic') : '')
-
-	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	let submitting     = $state(false);
 	let totpCode       = $state('');
