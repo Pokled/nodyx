@@ -28,13 +28,17 @@ import { db, redis } from '../config/database'
 import { io } from '../socket/io'
 import eventRoutes from '../routes/events'
 
+// Toujours dans le futur : une date écrite en dur (le 01/12/2026 à 19 h) est devenue
+// « déjà commencé » le soir même et l'inscription a été refusée (400), CI rouge le 02/12.
+const A_VENIR = new Date(Date.now() + 30 * 864e5).toISOString()
+
 const tokenOf = (id: string) => jwt.sign({ userId: id, username: id }, process.env.JWT_SECRET!, { expiresIn: '1h' })
 const auth = { Authorization: `Bearer ${tokenOf('lea')}` }
 
 const ROW = (isPublic: boolean) => ({
   id: 'ev1', title: 'Réunion de l’équipe', description: '<p>les sanctions du mois</p>', location: 'Salle 2',
   is_public: isPublic, community_id: 'c1', author_id: 'lea', rsvp_enabled: true, max_attendees: null, going_count: 0,
-  starts_at: '2026-12-01T19:00:00Z',
+  starts_at: A_VENIR,
 })
 
 /** lea est membre et autrice. `isPublic` = état de l'événement en base (après écriture). */
@@ -55,7 +59,7 @@ function world(isPublic: boolean) {
 const emitted = () => vi.mocked(io!.emit).mock.calls.map(c => [c[0], JSON.stringify(c[1])] as const)
 
 const actions: [string, (app: any) => Promise<any>][] = [
-  ['création', app => app.inject({ method: 'POST', url: '/', headers: auth, payload: { title: 'Réunion de l’équipe', starts_at: '2026-12-01T19:00:00Z', is_public: false } })],
+  ['création', app => app.inject({ method: 'POST', url: '/', headers: auth, payload: { title: 'Réunion de l’équipe', starts_at: A_VENIR, is_public: false } })],
   ['modification', app => app.inject({ method: 'PATCH', url: '/ev1', headers: auth, payload: { location: 'Salle 2' } })],
   ['suppression', app => app.inject({ method: 'DELETE', url: '/ev1', headers: auth })],
   ['inscription', app => app.inject({ method: 'POST', url: '/ev1/rsvp', headers: auth, payload: { status: 'going' } })],
@@ -112,7 +116,7 @@ describe('Modifier un seul champ ne touche QUE ce champ', () => {
 
   it('la création garde ses valeurs par défaut (public, sans inscriptions, EUR)', async () => {
     world(true)
-    await (await buildApp(a => eventRoutes(a))).inject({ method: 'POST', url: '/', headers: auth, payload: { title: 'Soirée', starts_at: '2026-12-01T19:00:00Z' } })
+    await (await buildApp(a => eventRoutes(a))).inject({ method: 'POST', url: '/', headers: auth, payload: { title: 'Soirée', starts_at: A_VENIR } })
     const call = vi.mocked(db.query).mock.calls.find(c => String(c[0]).includes('INSERT INTO events'))!
     const p = call[1] as unknown[]
     expect(p[3]).toBe('')        // description

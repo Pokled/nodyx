@@ -26,12 +26,16 @@ vi.mock('../services/webhooks/announce', () => ({ announceCalendarEvent: vi.fn()
 import { db, redis } from '../config/database'
 import eventRoutes from '../routes/events'
 
+// Toujours dans le futur : une date écrite en dur (le 01/12/2026 à 19 h) est devenue
+// « déjà commencé » le soir même et l'inscription a été refusée (400), CI rouge le 02/12.
+const A_VENIR = new Date(Date.now() + 30 * 864e5).toISOString()
+
 const tokenOf = (id: string) => jwt.sign({ userId: id, username: id }, process.env.JWT_SECRET!, { expiresIn: '1h' })
 
 const EVENT = (isPublic: boolean) => ({
   id: 'ev1', title: 'Réunion de l’équipe', description: '<p>ordre du jour</p>', is_public: isPublic,
   community_id: 'c1', rsvp_enabled: true, max_attendees: null, going_count: 0,
-  starts_at: '2026-12-01T19:00:00Z',
+  starts_at: A_VENIR,
 })
 
 /** La base : un événement, et `members` = les comptes membres de la communauté c1. */
