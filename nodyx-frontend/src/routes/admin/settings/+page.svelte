@@ -4,6 +4,8 @@
 	import { page } from '$app/state'
 	import { onMount, untrack } from 'svelte'
 	import { t } from '$lib/i18n'
+	import { onlineMembersStore, presenceReadyStore } from '$lib/socket'
+	import { liveOnlineCount } from '$lib/presence'
 	import ImagePositionPicker from '$lib/components/homepage/ImagePositionPicker.svelte'
 
 	const tFn = $derived($t)
@@ -569,7 +571,7 @@
 		<div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
 			{#each [
 				{ labelKey: 'aset.stat_members',  value: i.member_count },
-				{ labelKey: 'aset.stat_online', value: i.online_count },
+				{ labelKey: 'aset.stat_online', value: liveOnlineCount($presenceReadyStore, $onlineMembersStore) ?? i.online_count },
 				{ labelKey: 'aset.stat_threads',     value: i.thread_count },
 				{ labelKey: 'aset.stat_messages', value: i.post_count },
 			] as stat}

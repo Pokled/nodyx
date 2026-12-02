@@ -27,6 +27,8 @@ export const chatMentionStore:   Writable<number>          = writable(0)
 export const dmUnreadStore:      Writable<number>          = writable(0)
 export const socket:             Writable<Socket | null>   = writable(null)
 export const onlineMembersStore: Writable<OnlineMember[]>  = writable([])
+/** La liste en direct est arrivée (presence:init) : elle fait foi sur le chiffre du serveur (lib/presence.ts). */
+export const presenceReadyStore: Writable<boolean>         = writable(false)
 export const tokenStore:         Writable<string | null>   = writable(null)
 /** Membres en direct sur Twitch (lot L10, D-E4) : seulement ceux qui l'ont activé dans leurs réglages. */
 export interface LiveMember {
@@ -94,6 +96,7 @@ export async function initSocket(token: string, initialCount: number): Promise<v
   // ── Presence ───────────────────────────────────────────────────────────────
   _socket.on('presence:init', (members: OnlineMember[]) => {
     onlineMembersStore.set(members.map(m => ({ ...m, status: m.status ?? null })))
+    presenceReadyStore.set(true)
   })
   // Membres en live : la liste au (re)branchement, puis chaque changement poussé par le cœur
   _socket.on('presence:init', () => { void loadLiveMembers() })

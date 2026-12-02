@@ -2,11 +2,17 @@
 	import type { PageData } from './$types'
 	import type { FullMember } from './+page.server'
 	import { t } from '$lib/i18n'
+	import { onlineMembersStore, presenceReadyStore } from '$lib/socket'
+	import { liveOnlineIds } from '$lib/presence'
 	import { contrastSafeColor, isDarkTheme } from '$lib/theme'
 
 	const tFn = $derived($t)
 
 	let { data }: { data: PageData } = $props()
+
+	// En ligne : la liste en direct dès qu'elle arrive, sinon le relevé du serveur (lib/presence.ts)
+	const liveIds = $derived(liveOnlineIds($presenceReadyStore, $onlineMembersStore))
+	const isOnline = (m: FullMember) => liveIds ? liveIds.has(m.user_id) : m.is_online
 
 	let query  = $state('')
 	let sortBy = $state<'joined_asc' | 'joined_desc' | 'points' | 'username'>('joined_asc')
@@ -27,7 +33,7 @@
 	const filtered = $derived.by(() => {
 		const q = query.trim().toLowerCase()
 		let list = (data.members ?? []).filter((m: FullMember) => {
-			if (onlyOnline && !m.is_online) return false
+			if (onlyOnline && !isOnline(m)) return false
 			if (q) {
 				const inU = m.username.toLowerCase().includes(q)
 				const inD = (m.display_name || '').toLowerCase().includes(q)
@@ -76,7 +82,7 @@
 				</span>
 				<span class="mb-count-sep">·</span>
 				<span class="mb-count">
-					<span class="mb-count-num">{(data.members ?? []).filter((m: FullMember) => m.is_online).length}</span>
+					<span class="mb-count-num">{(data.members ?? []).filter(isOnline).length}</span>
 					<span class="mb-count-label">{tFn('members.online')}</span>
 				</span>
 			</div>
@@ -143,7 +149,7 @@
 				{:else}
 					<div class="mb-avatar mb-avatar--init">{m.username[0].toUpperCase()}</div>
 				{/if}
-				{#if m.is_online}
+				{#if isOnline(m)}
 					<span class="mb-online-dot" aria-label={tFn('members.online')}></span>
 				{/if}
 			</div>
