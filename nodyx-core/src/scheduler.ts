@@ -11,6 +11,7 @@ import * as NotificationModel from './models/notification'
 import { getInstanceCommunityId } from './middleware/adminOnly'
 import { countActiveMembers } from './models/memberCount'
 import { refreshMembersLive } from './services/membersLive'
+import { eraseDueAccounts } from './services/accountClosure'
 
 const PING_INTERVAL_MS         = 5  * 60 * 1000        // 5 minutes
 const ASSET_PUSH_INTERVAL_MS   = 60 * 60 * 1000        // 1 heure
@@ -467,6 +468,11 @@ export function startScheduler(io: Server) {
 
   // Nettoyage des whisper rooms expirées (toutes les 10 min)
   setInterval(() => cleanupWhisperRooms(), WHISPER_CLEANUP_MS)
+
+  // Comptes fermés arrivés au jour 7 : effacement en pierre tombale (CDC compte, B4).
+  // 3 min au démarrage, puis toutes les heures : la date annoncée au membre est tenue à l'heure près.
+  setTimeout(() => { eraseDueAccounts().catch(e => console.error('[comptes] passe en échec', e)) }, 3 * 60 * 1000)
+  setInterval(() => { eraseDueAccounts().catch(e => console.error('[comptes] passe en échec', e)) }, 60 * 60 * 1000)
 
   // Purge des notifications lues de plus de 30 jours (toutes les 24h, 2min au démarrage)
   setTimeout(() => purgeOldNotifications(), 2 * 60 * 1000)
