@@ -19,11 +19,16 @@
 	import { visibleFields, defaultsFor } from '$lib/homepage/fields'
 	import { ambiancePalette, type ShellTheme } from '$lib/shellTheme'
 	import { shellPreview } from '$lib/shellPreview'
+	import { onlineMembersStore, presenceReadyStore } from '$lib/socket'
+	import { liveOnlineCount, withOnlineCount } from '$lib/presence'
 	import FieldInput from '$lib/components/homepage/editor/FieldInput.svelte'
 	import { ArrowUp, ArrowDown, Copy, Eye, EyeOff, Trash2, Undo2, Redo2, ChevronLeft, ChevronRight, Monitor, Tablet, Smartphone, Plus, Search, GripVertical } from 'lucide-svelte'
 
 	let { data } = $props()
 	const tFn = $derived($t)
+	// L'aperçu montre le même « en ligne » que l'accueil (lib/presence.ts)
+	const liveOnline = $derived(liveOnlineCount($presenceReadyStore, $onlineMembersStore))
+	const liveInstance = $derived(withOnlineCount(data.instance, liveOnline))
 	// Libellés des widgets : clés « hpw. » traduites, texte des anciens widgets tel quel
 	const tr = (s: string | undefined) => (s && s.startsWith('hpw.') ? tFn(s) : (s ?? ''))
 	const token = () => ((page.data as { token?: string }).token ?? '')
@@ -391,7 +396,7 @@
 						{layout}
 						theme={gridTheme}
 						ambiance={ambiancePalette(shellTheme)}
-						instance={data.instance}
+						instance={liveInstance}
 						user={null}
 						installedWidgets={data.installedWidgets}
 						extensions={data.extensions}
@@ -431,7 +436,7 @@
 					<section class="ed-sec">
 						<h3>{tFn('hpe.content')}</h3>
 						{#each fields as f (`${selected.id}:${f.key}`)}
-							<FieldInput field={f} value={shownConfig[f.key]} onchange={(v, m) => setField(f.key, v, m)} t={tFn} {tr} categories={data.categories} token={token()} ctx={data.instance} uid={`${selected.id}-${f.key}`} focus={focusItem?.key === f.key ? focusItem : null} />
+							<FieldInput field={f} value={shownConfig[f.key]} onchange={(v, m) => setField(f.key, v, m)} t={tFn} {tr} categories={data.categories} token={token()} ctx={liveInstance} uid={`${selected.id}-${f.key}`} focus={focusItem?.key === f.key ? focusItem : null} />
 						{:else}
 							<p class="ed-p">{tFn('hpe.no_settings')}</p>
 						{/each}
@@ -474,7 +479,7 @@
 							<summary><ChevronRight size={15} />{tFn('hpe.more_settings')}</summary>
 							<div>
 								{#each advanced as f (`${selected.id}:adv:${f.key}`)}
-									<FieldInput field={f} value={shownConfig[f.key]} onchange={(v, m) => setField(f.key, v, m)} t={tFn} {tr} categories={data.categories} token={token()} ctx={data.instance} uid={`${selected.id}-adv-${f.key}`} />
+									<FieldInput field={f} value={shownConfig[f.key]} onchange={(v, m) => setField(f.key, v, m)} t={tFn} {tr} categories={data.categories} token={token()} ctx={liveInstance} uid={`${selected.id}-adv-${f.key}`} />
 								{/each}
 							</div>
 						</details>

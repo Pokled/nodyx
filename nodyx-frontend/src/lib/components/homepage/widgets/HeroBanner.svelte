@@ -61,7 +61,12 @@
 	let dispOnline  = $state(0)
 	let dispThreads = $state(0)
 
+	// Une animation par chiffre (repéré par son setter) : une nouvelle cible arrête la
+	// précédente, sinon celle du départ finit après et réécrit l'ancien chiffre.
+	const timers = new Map<(v: number) => void, ReturnType<typeof setInterval>>()
+	const setOnline = (v: number) => { dispOnline = v }
 	function animateTo(get: () => number, set: (v: number) => void, target: number) {
+		clearInterval(timers.get(set))
 		const start = get()
 		const diff  = target - start
 		if (!diff) return
@@ -71,6 +76,7 @@
 			set(Math.round(start + diff * Math.min(1, step / 40)))
 			if (step >= 40) { set(target); clearInterval(timer) }
 		}, 25)
+		timers.set(set, timer)
 	}
 
 	// ── Live members ──────────────────────────────────────────────────────────
@@ -89,17 +95,17 @@
 
 	onMount(async () => {
 		animateTo(() => dispMembers, v => dispMembers = v, rawMembers)
-		animateTo(() => dispOnline,  v => dispOnline  = v, rawOnline)
+		animateTo(() => dispOnline,  setOnline, rawOnline)
 		animateTo(() => dispThreads, v => dispThreads = v, rawThreads)
 
 		const { onlineMembersStore } = await import('$lib/socket')
 		_unsub = onlineMembersStore.subscribe(members => {
 			onlineMembers = members
-			if (members.length > 0) dispOnline = members.length
+			if (members.length > 0) animateTo(() => dispOnline, setOnline, members.length)
 		})
 	})
 
-	onDestroy(() => _unsub?.())
+	onDestroy(() => { _unsub?.(); timers.forEach(t => clearInterval(t)) })
 
 	function glowStyle(m: OnlineMember): string {
 		if (!m.nameGlow) return ''

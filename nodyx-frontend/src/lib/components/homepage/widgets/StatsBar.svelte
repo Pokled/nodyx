@@ -45,7 +45,17 @@
 		};
 	}));
 
+	// « En ligne » change après l'affichage (la liste en direct arrive, lib/presence.ts) : on suit.
+	$effect(() => {
+		const n = (instance.online_count as number) ?? 0;
+		untrack(() => { if (n !== onlineCount) { onlineCount = n; animateTo('online', n); } });
+	});
+
+	// Une animation par chiffre : une nouvelle cible arrête la précédente, sinon celle du
+	// départ (0 → chiffre du serveur) finit après et réécrit l'ancien chiffre.
+	const timers: Partial<Record<keyof typeof displayed, ReturnType<typeof setInterval>>> = {};
 	function animateTo(key: keyof typeof displayed, target: number) {
+		clearInterval(timers[key]);
 		if (!animated) { displayed[key] = target; return; }
 		const start = displayed[key];
 		const diff  = target - start;
@@ -58,7 +68,9 @@
 			displayed[key] = Math.round(start + diff * (step / steps));
 			if (step >= steps) { displayed[key] = target; clearInterval(timer); }
 		}, delay);
+		timers[key] = timer;
 	}
+	onDestroy(() => Object.values(timers).forEach(t => clearInterval(t)));
 
 	onMount(() => {
 		// Trigger animations

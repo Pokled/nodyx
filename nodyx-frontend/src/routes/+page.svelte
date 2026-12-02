@@ -13,11 +13,15 @@
 	import type { PublicExtension } from '$lib/components/homepage/extensionCatalog';
 	import type { HomepagePosition, GridLayout, GridTheme } from '$lib/types/homepage';
 	import { GRID_GOOGLE_FONTS_URL } from '$lib/types/homepage';
+	import { onlineMembersStore, presenceReadyStore } from '$lib/socket';
+	import { liveOnlineCount, withOnlineCount } from '$lib/presence';
 	const tFn = $derived($t)
 
 	let { data }: { data: PageData } = $props();
 
-	const instance     = $derived(data.instance);
+	// « En ligne » suit la liste en direct dès qu'elle arrive (lib/presence.ts)
+	const liveOnline   = $derived(liveOnlineCount($presenceReadyStore, $onlineMembersStore));
+	const instance     = $derived(withOnlineCount(data.instance, liveOnline));
 	const threads      = $derived(data.threads);
 	const articles     = $derived(data.articles);
 	const publicEvents = $derived((data as any).publicEvents as any[] ?? []);
