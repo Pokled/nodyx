@@ -72,16 +72,22 @@ async function getUserRole(userId: string): Promise<string> {
 const CreateBody = z.object({
   title:     z.string().min(1).max(200),
   content:   z.string(),
-  excerpt:   z.string().max(500).optional(),
-  category:  z.string().max(100).optional(),
+  // null = vide : le formulaire envoie null pour un résumé ou une catégorie laissés vides
+  // (facultatifs). Refusé avant le 02/12 : impossible de créer une page sans catégorie,
+  // ni d'effacer un résumé en modification, et l'erreur brute s'affichait en anglais.
+  excerpt:   z.string().max(500).nullable().optional(),
+  category:  z.string().max(100).nullable().optional(),
   is_public: z.boolean().optional(),
 })
 
 const UpdateBody = z.object({
   title:     z.string().min(1).max(200).optional(),
   content:   z.string().optional(),
-  excerpt:   z.string().max(500).optional(),
-  category:  z.string().max(100).optional(),
+  // null = vide : le formulaire envoie null pour un résumé ou une catégorie laissés vides
+  // (facultatifs). Refusé avant le 02/12 : impossible de créer une page sans catégorie,
+  // ni d'effacer un résumé en modification, et l'erreur brute s'affichait en anglais.
+  excerpt:   z.string().max(500).nullable().optional(),
+  category:  z.string().max(100).nullable().optional(),
   is_public: z.boolean().optional(),
 })
 
