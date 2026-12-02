@@ -703,6 +703,9 @@
 		!!(page.data as any)?.gridLayout?.rows?.length && !!(page.data as any)?.gridTheme?.follow_ambiance
 	)
 	const sheetThemed = $derived(
+		// Une page d'erreur (+error.svelte) peut tomber à n'importe quelle adresse : elle suit
+		// le thème comme les pages migrées, sinon fond sombre codé en dur derrière sa carte.
+		!!page.error ||
 		isAdminThemed(page.url.pathname) || homeDesign || (
 			SHEET_THEMED.some(p => page.url.pathname === p || page.url.pathname.startsWith(p + '/')) &&
 			!SHEET_NOT_THEMED.some(p => page.url.pathname === p || page.url.pathname.startsWith(p + '/'))
