@@ -5237,7 +5237,7 @@
   "report.cat_illegal": "Contenu illégal ou dangereux",
   "report.cat_illegal_desc": "Menace, données personnelles exposées, contenu interdit par la loi.",
   "report.cat_other": "Autre chose",
-  "report.cat_other_desc": "Ça ne rentre dans aucune case : dites-nous en deux mots.",
+  "report.cat_other_desc": "Ça ne rentre dans aucune case : dis-nous en deux mots.",
   "report.details": "Précisions (facultatif)",
   "report.details_ph": "Ce qui pose problème, en une phrase",
   "report.anonymous": "La personne signalée ne saura pas que c'est toi. Seule l'équipe de modération voit qui a signalé.",
