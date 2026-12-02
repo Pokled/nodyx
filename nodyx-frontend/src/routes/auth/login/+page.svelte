@@ -5,6 +5,19 @@
 	import { untrack } from 'svelte';
 
 	const tFn = $derived($t)
+	// Erreurs de connexion : le cœur envoie un code stable, on affiche SA traduction, jamais
+	// le texte brut du serveur (avant : « Invalid credentials » en anglais pour un francophone).
+	// Code inconnu : message générique traduit.
+	const LOGIN_ERRORS: Record<string, string> = {
+		INVALID_CREDENTIALS: 'auth.login.err_invalid_credentials',
+		BANNED:              'auth.login.err_banned',
+		FORBIDDEN:           'auth.login.err_forbidden',
+		RATE_LIMITED:        'auth.login.err_rate_limited',
+		EMAIL_NOT_VERIFIED:  'auth.email_not_verified',
+		INVALID_TOTP:        'auth.login.err_invalid_totp',
+		SESSION_EXPIRED:     'auth.login.err_session_expired',
+	}
+	const errText = $derived(form?.error ? tFn(LOGIN_ERRORS[(form as { code?: string | null }).code ?? ''] ?? 'auth.login.err_generic') : '')
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -226,7 +239,7 @@
 						<div class="rounded-lg px-3 py-1.5 shadow-md text-center w-full border transition-colors duration-300
 						            {form?.error ? 'bg-red-950/60 border-[color-mix(in_srgb,var(--nx-bad)_40%,transparent)]' : 'bg-[var(--nx-surface-raised)]/90 border-[var(--nx-border)]'}">
 							<p class="text-[11px] leading-tight transition-colors duration-200 {form?.error ? 'text-[var(--nx-bad)]' : 'text-[var(--nx-text)]'}">
-								{form?.error ? (form.code === 'EMAIL_NOT_VERIFIED' ? tFn('auth.email_not_verified') : form.error) : submitting ? tFn('auth.login.submitting') : focusedField === 'email' ? tFn('auth.register.email_hint') : focusedField === 'password' ? tFn('auth.bot.password_shy') : tFn('auth.register.welcome_message')}
+								{form?.error ? errText : submitting ? tFn('auth.login.submitting') : focusedField === 'email' ? tFn('auth.register.email_hint') : focusedField === 'password' ? tFn('auth.bot.password_shy') : tFn('auth.register.welcome_message')}
 							</p>
 						</div>
 						<div class="absolute -bottom-[6px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-[6px] border-r-[6px] border-t-[7px] border-l-transparent border-r-transparent {form?.error ? 'border-t-red-800/60' : 'border-t-[var(--nx-border)]'}"></div>
@@ -413,7 +426,7 @@
 						</div>
 					</div>
 					{#if form?.error}
-						<p class="mb-3 rounded bg-[color-mix(in_srgb,var(--nx-bad)_15%,transparent)] border border-[color-mix(in_srgb,var(--nx-bad)_40%,transparent)] px-3 py-2 text-xs text-[var(--nx-bad)]">{form.error}</p>
+						<p class="mb-3 rounded bg-[color-mix(in_srgb,var(--nx-bad)_15%,transparent)] border border-[color-mix(in_srgb,var(--nx-bad)_40%,transparent)] px-3 py-2 text-xs text-[var(--nx-bad)]" role="alert">{errText}</p>
 					{/if}
 					<form
 						method="POST"
@@ -470,8 +483,8 @@
 						</a>
 					</div>
 				{:else}
-					<p class="mb-4 rounded bg-[color-mix(in_srgb,var(--nx-bad)_15%,transparent)] border border-[color-mix(in_srgb,var(--nx-bad)_40%,transparent)] px-4 py-2 text-sm text-[var(--nx-bad)]">
-						{form.error}
+					<p class="mb-4 rounded bg-[color-mix(in_srgb,var(--nx-bad)_15%,transparent)] border border-[color-mix(in_srgb,var(--nx-bad)_40%,transparent)] px-4 py-2 text-sm text-[var(--nx-bad)]" role="alert">
+						{errText}
 					</p>
 				{/if}
 			{/if}
