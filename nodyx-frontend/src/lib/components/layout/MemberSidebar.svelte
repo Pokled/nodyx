@@ -3,7 +3,7 @@
 	import { pauseOffscreen } from '$lib/actions/pauseOffscreen'
 	import { overlayScroll } from '$lib/actions/overlayScroll';
 	import { goto } from '$app/navigation';
-	import { t } from '$lib/i18n';
+	import { t, locale } from '$lib/i18n';
 	import { editZone } from '$lib/actions/editZone';
 	import { buildNameStyle, buildAnimClass } from '$lib/nameEffects';
 	import { isDarkTheme } from '$lib/theme';
@@ -392,7 +392,7 @@
 			<div class="guest-live-row">
 				<span class="guest-live-dot"></span>
 				<span class="guest-live-label">
-					{memberCount > 0 ? tFn('members.guest_count', { count: memberCount }) : tFn('members.guest_active')}
+					{memberCount > 0 ? tFn(new Intl.PluralRules($locale).select(memberCount) === 'one' ? 'members.guest_count_one' : 'members.guest_count', { count: memberCount }) : tFn('members.guest_active')}
 				</span>
 			</div>
 			<p class="guest-tagline">{tFn('members.guest_tagline')}</p>
