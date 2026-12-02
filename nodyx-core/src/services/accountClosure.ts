@@ -9,6 +9,12 @@
 import crypto from 'crypto'
 import { db, redis } from '../config/database'
 import { invalidateUserSessions, disconnectLiveSockets } from './sessions'
+import { hashPassword } from '../models/user'
+import { isContainedUploadPath } from '../utils/uploadPath'
+import fs from 'fs/promises'
+import path from 'path'
+
+const UPLOADS_DIR = path.join(process.cwd(), 'uploads')
 
 export const GRACE_DAYS = 7
 const RESTORE_TTL = 10 * 60 // le jeton de retour vaut 10 minutes
@@ -116,4 +122,117 @@ export async function closingResponse(userId: string, closing: Closing) {
     scheduled_for: closing.scheduled_for,
     restore_token: await issueRestoreToken(userId),
   }
+}
+
+// ── Jour 7 : l'effacement, en « pierre tombale » (CDC compte, B4) ────────────
+// La ligne `users` RESTE (elle tient les sujets, réponses, messages du chat et messages
+// privés : D1, D2), mais vidée : plus rien ne relie ces contenus à la personne. Le pseudo
+// d'origine redevient libre. Ce qui est personnel part ; la clé publique ECDH reste (sans
+// elle, l'autre personne ne relirait plus ses messages privés chiffrés).
+
+/** Données personnelles supprimées (table, colonne du compte). Les CONTENUS restent. */
+const PERSONAL: Array<[string, string]> = [
+  ['user_profiles', 'user_id'],                // profil, avatar, bannière, liens
+  ['status_posts', 'author_id'],               // publications du profil (sa vitrine)
+  ['creations', 'author_id'],                  // D5 : fiches de création
+  ['notifications', 'user_id'],
+  ['push_subscriptions', 'user_id'],
+  ['password_resets', 'user_id'],
+  ['follows', 'follower_id'], ['follows', 'following_id'],
+  ['user_mention_prefs', 'user_id'],
+  ['user_mention_mutes', 'user_id'], ['user_mention_mutes', 'muted_user_id'],
+  ['e2e_key_backups', 'user_id'],              // sauvegarde (chiffrée) de SA clé privée
+  ['authenticator_devices', 'user_id'], ['authenticator_challenges', 'user_id'], ['authenticator_enrollment_tokens', 'user_id'],
+  ['streamer_oauth_tokens', 'user_id'], ['streamer_audio_library', 'owner_user_id'], ['streamer_audio_playlists', 'owner_user_id'], ['streamer_obs_scenes', 'owner_user_id'],
+  ['extension_storage', 'user_id'],
+  ['member_notes', 'user_id'],                 // notes de l'équipe SUR la personne
+  ['charter_signatures', 'user_id'], ['charter_views', 'user_id'], ['charter_welcome_pending', 'user_id'], ['charter_bot_stops', 'user_id'],
+  ['canvas_board_collaborators', 'user_id'], ['canvas_board_views', 'user_id'],
+]
+
+/** Un fichier d'avatar ou de bannière envoyé ICI (chemin du serveur, nom généré). */
+function ownUploadFile(value: string | null | undefined): string | null {
+  if (!value) return null
+  let p = value
+  try { if (/^https?:\/\//i.test(value)) p = new URL(value).pathname } catch { return null }
+  if (!/^\/uploads\/(avatars|banners)\/[0-9a-f-]{36}\.(png|jpe?g|webp|gif)$/i.test(p)) return null
+  return isContainedUploadPath(p) ? p : null
+}
+
+/** Efface UN compte arrivé au jour 7. Rend false s'il n'est pas (ou plus) à effacer. */
+export async function eraseAccount(userId: string): Promise<boolean> {
+  const unusable = await hashPassword(crypto.randomBytes(32).toString('hex')) // plus aucun mot de passe ne correspond
+  const client = await db.connect()
+  let files: string[] = []
+  try {
+    await client.query('BEGIN')
+    const { rows: [u] } = await client.query(
+      `SELECT id FROM users
+        WHERE id = $1 AND deleted_at IS NULL AND deletion_requested_at IS NOT NULL
+          AND deletion_requested_at <= NOW() - make_interval(days => $2)
+        FOR UPDATE`, [userId, GRACE_DAYS]
+    )
+    if (!u) { await client.query('ROLLBACK'); return false }
+
+    const { rows: [prof] } = await client.query<{ avatar_url: string | null; banner_url: string | null }>(
+      `SELECT avatar_url, banner_url FROM user_profiles WHERE user_id = $1`, [userId]
+    )
+    const { rows: [usr] } = await client.query<{ avatar: string | null }>(`SELECT avatar FROM users WHERE id = $1`, [userId])
+    files = [prof?.avatar_url, prof?.banner_url, usr?.avatar].map(ownUploadFile).filter((f): f is string => !!f)
+
+    // Pseudo de pierre tombale : unique, sans rien de la personne
+    let tomb = ''
+    for (let i = 0; i < 5 && !tomb; i++) {
+      const c = `membre-parti-${crypto.randomBytes(4).toString('hex')}`
+      const { rows } = await client.query(`SELECT 1 FROM users WHERE username = $1`, [c])
+      if (rows.length === 0) tomb = c
+    }
+    if (!tomb) throw new Error('pseudo de pierre tombale introuvable')
+
+    for (const [table, col] of PERSONAL) {
+      await client.query(`DELETE FROM ${table} WHERE ${col} = $1`, [userId])
+    }
+    // Les rares endroits qui recopient le pseudo en texte
+    await client.query(`UPDATE admin_audit_log SET actor_username = $2 WHERE actor_id = $1`, [userId, tomb])
+    await client.query(`UPDATE whisper_messages SET username = $2 WHERE user_id = $1`, [userId, tomb])
+
+    await client.query(
+      `UPDATE users SET
+         username = $2, email = $3, password = $4,
+         avatar = NULL, bio = NULL, points = 0, linked_instances = '{}',
+         registration_ip = NULL, last_seen_ip = NULL, locale = NULL,
+         email_verification_token = NULL, email_verification_expires_at = NULL,
+         totp_enabled = false, totp_secret = NULL, twitch_id = NULL, twitch_login = NULL,
+         closing_membership = NULL, deleted_at = NOW(), updated_at = NOW()
+       WHERE id = $1`,
+      [userId, tomb, `${userId}@efface.invalid`, unusable]
+    )
+    await client.query('COMMIT')
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {})
+    throw e
+  } finally {
+    client.release()
+  }
+  // Les fichiers après le COMMIT : un échec de disque n'annule pas l'effacement
+  for (const f of files) await fs.unlink(path.join(UPLOADS_DIR, f.slice('/uploads/'.length))).catch(() => {})
+  await invalidateUserSessions(userId)
+  return true
+}
+
+/** La passe périodique : efface les comptes arrivés au jour 7. Un échec n'arrête pas les autres. */
+export async function eraseDueAccounts(): Promise<number> {
+  const { rows } = await db.query<{ id: string }>(
+    `SELECT id FROM users
+      WHERE deleted_at IS NULL AND deletion_requested_at IS NOT NULL
+        AND deletion_requested_at <= NOW() - make_interval(days => $1)
+      ORDER BY deletion_requested_at LIMIT 50`, [GRACE_DAYS]
+  )
+  let n = 0
+  for (const r of rows) {
+    try { if (await eraseAccount(r.id)) n++ }
+    catch (e) { console.error('[comptes] effacement en échec pour', r.id, e) }
+  }
+  if (n > 0) console.log(`[comptes] ${n} compte(s) effacé(s) (jour 7)`)
+  return n
 }
