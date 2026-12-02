@@ -176,4 +176,4 @@ export default async function totpRoutes(fastify: FastifyInstance) {
 
 // ── Helpers exportés pour auth.ts ─────────────────────────────────────────────
 
-export { getUserTotp, TOTP_PENDING_TTL }
+export { getUserTotp, verifyTotp, TOTP_PENDING_TTL }
