@@ -5,7 +5,7 @@ import { defineConfig } from 'vite';
 
 // Relais du serveur de dev uniquement : le cœur n'autorise que l'origine publique
 // de l'instance. Depuis http://127.0.0.1:<port>, le navigateur envoie cette origine
-// locale et le cœur répond 500 (« CORS: origin non autorisée ») : chat vide, appels
+// locale et le cœur la refuse (403 depuis le 02/12, 500 avant) : chat vide, appels
 // refusés. Le relais retire l'en-tête, la requête arrive comme un appel local.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const sansOrigine = (proxy: any) => {
