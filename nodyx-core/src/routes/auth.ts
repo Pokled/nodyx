@@ -13,6 +13,7 @@ import { toSelfUser } from '../utils/publicUser'
 import { isSmtpConfigured, sendPasswordResetEmail, sendVerificationEmail, sendPasswordChangedEmail } from '../services/emailService'
 import { resolveServerLocale } from '../i18n/serverStrings'
 import { getUserTotp, verifyTotp, TOTP_PENDING_TTL } from './totp'
+import { trackSession, SESSION_TTL } from '../services/sessions'
 import { getClientIp, estPubliquementRoutable } from '../utils/clientIp'
 import { io } from '../socket/io'
 import { countActiveMembers } from '../models/memberCount'
@@ -46,7 +47,6 @@ async function getDefaultCommunityId(): Promise<string | null> {
   return _defaultCommunityId
 }
 
-const SESSION_TTL   = 7 * 24 * 60 * 60 // 7 days in seconds
 const RESET_TTL_SEC = 60 * 60           // 1 hour
 const BCRYPT_ROUNDS = 12
 
@@ -98,11 +98,9 @@ async function registerRateLimit(request: FastifyRequest, reply: FastifyReply): 
 // ── Index inversé sessions : user_sessions:<userId> → Set de tokens ──────────
 // Évite le SCAN itératif sur toutes les clés session:* au moment d'un ban/reset.
 
-export async function trackSession(userId: string, token: string): Promise<void> {
-  const indexKey = `user_sessions:${userId}`
-  await redis.sadd(indexKey, token)
-  await redis.expire(indexKey, SESSION_TTL)
-}
+// trackSession et SESSION_TTL vivent dans services/sessions.ts (02/12) ; réexportés ici
+// pour les appelants existants (authenticator.ts).
+export { trackSession }
 
 export async function invalidateUserSessions(userId: string): Promise<void> {
   const indexKey = `user_sessions:${userId}`

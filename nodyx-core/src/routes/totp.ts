@@ -5,6 +5,7 @@ import crypto from 'crypto'
 import { db, redis } from '../config/database.js'
 import { requireAuth } from '../middleware/auth.js'
 import { rateLimit } from '../middleware/rateLimit.js'
+import { openSession } from '../services/sessions.js'
 
 // ── Config TOTP ───────────────────────────────────────────────────────────────
 
@@ -157,8 +158,11 @@ export default async function totpRoutes(fastify: FastifyInstance) {
       return reply.code(401).send({ error: 'Code incorrect.', code: 'INVALID_TOTP' })
     }
 
-    // Code valide — supprime la session pending, retourne le vrai token JWT
+    // Code valide : supprime l'attente, OUVRE la session, rend le jeton. Avant le 02/12, le
+    // jeton était rendu sans session : requireAuth répondait 401 juste après (connexion 2FA
+    // impossible, en plus du champ du code bloqué côté page).
     await redis.del(`totp_pending:${totp_pending}`)
+    await openSession(userId, token)
 
     return reply.send({ token })
   })
