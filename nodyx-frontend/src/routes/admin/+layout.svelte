@@ -305,9 +305,9 @@
 			<span class="adm-mobilebar-title">{current ? tFn(current.labelKey) : tFn('anav.admin_title')}</span>
 		</div>
 
-		<main class="adm-main flex-1 overflow-auto">
+		<div class="adm-main flex-1 overflow-auto">
 			{@render children()}
-		</main>
+		</div>
 	</div>
 </div>
 {/if}

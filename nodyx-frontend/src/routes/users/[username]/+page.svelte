@@ -702,7 +702,7 @@
 		</aside>
 
 		<!-- ─── MAIN CONTENT ─────────────────────────────────────────── -->
-		<main class="flex-1 min-w-0">
+		<div class="flex-1 min-w-0">
 			{#if profile.banned}
 				<!-- Bannir cache tout (20/11) : seule l'équipe voit encore ce profil -->
 				<div class="pf-banned" role="note">
@@ -910,7 +910,7 @@
 			</div>
 			{/if}
 
-		</main>
+		</div>
 	</div>
 </div>
 
