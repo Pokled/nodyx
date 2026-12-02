@@ -6,6 +6,7 @@ import fastifyStatic from '@fastify/static'
 import { uploadsStaticOptions } from './config/uploadsStatic'
 import fastifyMultipart from '@fastify/multipart'
 import fastifyCors, { type FastifyCorsOptions } from '@fastify/cors'
+import { corsRefused } from './utils/corsRefused'
 import { getRandomFortune } from './fortunes'
 import { db, redis } from './config/database'
 import { getTrustProxy } from './config/trustedProxies'
@@ -115,7 +116,7 @@ function checkAppOrigin(origin: string | undefined, cb: (err: Error | null, ok: 
   ].filter(Boolean) as string[]
   if (typeof corsOrigin === 'boolean' && corsOrigin) return cb(null, true)
   if (allowed.some(o => origin === o)) return cb(null, true)
-  cb(new Error('CORS: origin non autorisée'), false)
+  cb(corsRefused(), false)
 }
 
 /**
