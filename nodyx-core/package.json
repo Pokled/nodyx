@@ -64,6 +64,10 @@
     "vitest": "^5.0.3"
   },
   "optionalDependencies": {
-    "re2": "1.27.2"
+    "re2": "1.27.2",
+    "node-gyp": "file:vendor/node-gyp-vide"
+  },
+  "overrides": {
+    "node-gyp": "$node-gyp"
   }
 }

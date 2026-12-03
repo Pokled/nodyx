@@ -4,6 +4,8 @@ FROM node:22-alpine AS builder
 WORKDIR /app
 
 COPY package*.json ./
+# Paquet local référencé par package.json : npm ci en a besoin
+COPY vendor/ ./vendor/
 RUN npm ci
 
 COPY tsconfig.json ./
@@ -20,6 +22,8 @@ ENV NODE_ENV=production
 
 # Only production dependencies
 COPY package*.json ./
+# Paquet local référencé par package.json : npm ci en a besoin
+COPY vendor/ ./vendor/
 RUN npm ci --omit=dev
 
 # Copy compiled output
