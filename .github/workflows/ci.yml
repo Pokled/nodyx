@@ -268,7 +268,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: ShellCheck (avertissements bloquants)
-        run: shellcheck -S warning uninstall.sh scripts/tests/uninstall.test.sh scripts/install/caddyfile.sh scripts/tests/caddyfile.test.sh scripts/tests/firewall-ssh.test.sh scripts/tests/install-prompts.test.sh scripts/tests/install-data.test.sh scripts/tests/install-slug.test.sh scripts/tests/tunnel-caddyfile.test.sh scripts/tests/tunnel-hardening.test.sh scripts/tests/install-binaries.test.sh scripts/tests/install-services.test.sh scripts/install/build.sh scripts/tests/install-update.test.sh scripts/tests/install-noninteractive.test.sh scripts/tests/install-verdict.test.sh scripts/tests/install-recover.test.sh scripts/ops/sync-instance.sh scripts/ops/tests/test-sync-instance.sh scripts/ops/i18n-deploy.sh scripts/ops/tests/test-i18n-deploy.sh
+        run: shellcheck -S warning uninstall.sh scripts/tests/uninstall.test.sh scripts/install/caddyfile.sh scripts/tests/caddyfile.test.sh scripts/tests/firewall-ssh.test.sh scripts/tests/install-prompts.test.sh scripts/tests/install-data.test.sh scripts/tests/install-slug.test.sh scripts/tests/tunnel-caddyfile.test.sh scripts/tests/tunnel-hardening.test.sh scripts/tests/install-binaries.test.sh scripts/tests/install-services.test.sh scripts/install/build.sh scripts/tests/install-update.test.sh scripts/tests/install-noninteractive.test.sh scripts/tests/install-verdict.test.sh scripts/tests/install-recover.test.sh scripts/ops/sync-instance.sh scripts/ops/tests/test-sync-instance.sh scripts/ops/i18n-deploy.sh scripts/ops/tests/test-i18n-deploy.sh scripts/ops/opt-deploy-wrapper.sh scripts/ops/tests/test-deploy-lock.sh
 
       - name: Banc de uninstall.sh
         run: bash scripts/tests/uninstall.test.sh
@@ -343,6 +343,11 @@ jobs:
       # faux npm, aucun réseau, quelques secondes.
       - name: Banc du déploiement des traductions
         run: bash scripts/ops/tests/test-i18n-deploy.sh
+
+      # Un seul déploiement à la fois sur le serveur : vrai code des workflows et du
+      # lanceur, dépôt jetable, aucun réseau.
+      - name: Banc du verrou des déploiements
+        run: bash scripts/ops/tests/test-deploy-lock.sh
 
       - name: Banc des binaires (empreintes, contre GitHub)
         env:

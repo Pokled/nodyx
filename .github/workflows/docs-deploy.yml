@@ -19,6 +19,7 @@ jobs:
   deploy:
     name: Build & deploy to nodyx.dev
     runs-on: ubuntu-latest
+    timeout-minutes: 50
 
     steps:
       # appleboy/ssh-action est une action communautaire (pas official GitHub).
@@ -33,23 +34,43 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key:      ${{ secrets.VPS_SSH_KEY }}
           port:     22
+          # Le temps d'attendre un autre déploiement (30 min au plus) puis de faire le sien
+          command_timeout: 45m
           script: |
             set -euo pipefail
 
-            cd /var/www/nexus
+            # Un seul déploiement à la fois sur le serveur (traductions, documentation,
+            # deploy-all) : le même verrou partout, chacun attend son tour. Le 03/12 deux
+            # « git pull » simultanés ont fait échouer celui-ci. Pas de « concurrency »
+            # GitHub : elle ANNULE les déploiements en attente, et ignore deploy-all.
+            # -o : les programmes lancés n'héritent pas du verrou (PM2 le garderait).
+            LOCK=/var/www/nexus/.git/nodyx-deploy.lock
+            flock -n "$LOCK" true || echo "── un autre déploiement est en cours, attente ──"
+            flock -o -w 1800 -E 75 "$LOCK" bash -c '
+              set -euo pipefail
+              cd /var/www/nexus
 
-            echo "── git pull ──"
-            git pull origin main
+              echo "── git pull ──"
+              if [ "$(git symbolic-ref --short HEAD)" != main ]; then
+                echo "le dossier de prod n est pas sur main, rien n est déployé" >&2; exit 1
+              fi
+              # Un « git fetch » lancé à la main ne prend pas le verrou : on réessaie.
+              for essai in 1 2 3; do
+                git pull --ff-only origin main && break
+                [ "$essai" -lt 3 ] || exit 1
+                sleep 5
+              done
 
-            echo "── npm install ──"
-            cd nodyx-docs
-            npm ci --prefer-offline
+              echo "── npm install ──"
+              cd nodyx-docs
+              npm ci --prefer-offline
 
-            echo "── build ──"
-            npm run build
+              echo "── build ──"
+              npm run build
 
-            echo "── restart ──"
-            sudo -u nodyx PM2_HOME=/home/nodyx/.pm2 pm2 restart nodyx-docs
+              echo "── restart ──"
+              sudo -u nodyx PM2_HOME=/home/nodyx/.pm2 pm2 restart nodyx-docs
+            '
 
             echo "── done ──"
             sudo -u nodyx PM2_HOME=/home/nodyx/.pm2 pm2 show nodyx-docs | grep -E "status|restart"
