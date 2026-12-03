@@ -14,7 +14,16 @@ set -euo pipefail
 REPO=/var/www/nexus
 git config --global --add safe.directory "$REPO" 2>/dev/null || true
 
-cd "$REPO"
-git pull --ff-only
+# Un seul déploiement à la fois : même verrou que i18n-deploy.yml et docs-deploy.yml.
+# -o : les programmes lancés n'héritent pas du verrou (PM2 le garderait).
+LOCK="$REPO/.git/nodyx-deploy.lock"
+flock -n "$LOCK" true || echo "Un autre déploiement est en cours, j'attends qu'il finisse (30 min au plus)…"
 
-exec bash "$REPO/scripts/deploy-all.sh" "$@"
+rc=0
+NODYX_DEPLOY_LOCKED=1 flock -o -w 1800 -E 75 "$LOCK" bash -c '
+  cd "$1" && git pull --ff-only || exit 1
+  repo="$1"; shift
+  exec bash "$repo/scripts/deploy-all.sh" "$@"
+' _ "$REPO" "$@" || rc=$?
+[ "$rc" -ne 75 ] || echo "Toujours occupé après 30 minutes : rien n'a été déployé." >&2
+exit "$rc"

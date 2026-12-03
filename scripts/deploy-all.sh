@@ -26,6 +26,15 @@
 
 set -uo pipefail
 
+# Un seul déploiement à la fois. Le lanceur /opt/deploy-all.sh a déjà pris le verrou ;
+# lancé directement (ou par un lanceur pas encore réinstallé), ce script le prend lui-même.
+NODYX_REPO="${NODYX_REPO:-/var/www/nexus}"
+if [[ "${NODYX_DEPLOY_LOCKED:-}" != 1 ]]; then
+  flock -n "$NODYX_REPO/.git/nodyx-deploy.lock" true || echo "Un autre déploiement est en cours, j'attends qu'il finisse (30 min au plus)…"
+  NODYX_DEPLOY_LOCKED=1 exec flock -o -w 1800 -E 75 "$NODYX_REPO/.git/nodyx-deploy.lock" bash "$0" "$@"
+fi
+unset NODYX_DEPLOY_LOCKED   # ne doit pas passer aux applications redémarrées
+
 GREEN='\033[0;32m'; RED='\033[0;31m'; YELLOW='\033[1;33m'; BOLD='\033[1m'; RESET='\033[0m'
 ok()   { echo -e "${GREEN}✔${RESET}  $*"; }
 bad()  { echo -e "${RED}✘${RESET}  $*"; }
@@ -175,7 +184,7 @@ check_url() {
 
 # ── 1. Dépôt principal ───────────────────────────────────────────────────────
 head_ "Mise à jour du dépôt principal"
-cd /var/www/nexus || { bad "/var/www/nexus introuvable"; exit 1; }
+cd "$NODYX_REPO" || { bad "$NODYX_REPO introuvable"; exit 1; }
 if git pull --ff-only; then
   ok "dépôt à jour sur $(git rev-parse --short HEAD)"
 else
