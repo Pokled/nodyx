@@ -82,8 +82,8 @@
 
 {#if form?.error}
 	<div class="og-error">
-		⚠ {form.error}
-		{#if form.assessment?.reason}
+		⚠ {form.assessment?.code === 'PATTERN_TOO_HEAVY' ? tFn('og2.err_heavy') : form.error}
+		{#if form.assessment?.reason && form.assessment.code !== 'PATTERN_TOO_HEAVY'}
 			<div class="og-error-detail">{form.assessment.reason}</div>
 		{/if}
 	</div>

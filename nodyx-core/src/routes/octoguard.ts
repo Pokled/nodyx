@@ -488,7 +488,7 @@ export async function octoguardAdminPlugin(app: FastifyInstance) {
       if (!assess.valid) {
         return reply.code(400).send({
           error: assess.reason ?? 'pattern invalide',
-          code:  'PATTERN_REJECTED',
+          code:  assess.code ?? 'PATTERN_REJECTED',
           assessment: assess,
         })
       }
@@ -556,7 +556,7 @@ export async function octoguardAdminPlugin(app: FastifyInstance) {
         if (!assess.valid) {
           return reply.code(400).send({
             error: assess.reason ?? 'pattern invalide',
-            code:  'PATTERN_REJECTED',
+            code:  assess.code ?? 'PATTERN_REJECTED',
             assessment: assess,
           })
         }

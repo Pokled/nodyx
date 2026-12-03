@@ -5628,6 +5628,7 @@
   "og2.settings": "Settings",
   "og2.err_save": "Saving failed. Nothing changed, please try again.",
   "og2.err_re2": "This server lacks the re2 engine: an expression rule cannot be turned on without it.",
+  "og2.err_heavy": "This expression is too heavy: it could slow the server down. Use smaller repetitions, for example {1,10} instead of {1,50}.",
   "og2.err_load": "The rules could not be loaded. Please reload the page.",
   "og2.err_scope": "Pick at least one place to watch.",
   "og2.words_title": "Your list",

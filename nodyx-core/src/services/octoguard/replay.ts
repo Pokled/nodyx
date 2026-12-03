@@ -29,6 +29,7 @@ export const REPLAY_DAYS = 30
 export const REPLAY_MAX_MESSAGES = 20_000
 export const REPLAY_BUDGET_MS = 3_000
 const PAGE = 500
+const YIELD_MS = 50   // rend la main au serveur au moins toutes les 50 ms
 const READ_MAX_CHARS = 20_000
 const EXAMPLES = 5
 const EXAMPLE_CHARS = 200
@@ -88,6 +89,7 @@ export async function replayRule(rule: AutomodRuleRow): Promise<ReplayResult> {
   const authors = new Set<string>()
   const warnedCache = new Map<string, boolean>()
   const started = Date.now()
+  let lastYield = started
   // Tailles des groupes et équipe des auteurs, lues une fois pour tout le rejeu
   const mentionCache = new Map<string, number>()
 
@@ -138,8 +140,9 @@ export async function replayRule(rule: AutomodRuleRow): Promise<ReplayResult> {
 
       for (let i = 0; i < rows.length; i++) {
         const r = rows[i]
-        if (i % 200 === 199) {
+        if (i % 200 === 199 || Date.now() - lastYield > YIELD_MS) {
           await yieldToLoop()
+          lastYield = Date.now()
           if (Date.now() - started > REPLAY_BUDGET_MS) { result.truncated = 'too_long'; break outer }
         }
         result.scanned++

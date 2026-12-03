@@ -5628,6 +5628,7 @@
   "og2.settings": "Réglages",
   "og2.err_save": "L'enregistrement a échoué. Rien n'a changé, réessaie.",
   "og2.err_re2": "Ce serveur n'a pas le moteur re2 : une règle à expression ne peut pas s'allumer sans lui.",
+  "og2.err_heavy": "Cette expression est trop lourde : elle pourrait ralentir le serveur. Diminue les répétitions, par exemple {1,50} en {1,10}.",
   "og2.err_load": "Les règles n'ont pas pu être chargées. Recharge la page.",
   "og2.err_scope": "Choisis au moins un endroit à surveiller.",
   "og2.words_title": "Ta liste",
