@@ -1,0 +1,7 @@
+{
+  "name": "node-gyp",
+  "version": "13.1.0",
+  "private": true,
+  "license": "AGPL-3.0",
+  "description": "Paquet vide, voulu. re2 demande node-gyp, qui apporte tar 7 (failles corrigées seulement dans tar 8, que node-gyp ne supporte pas). npm fournit déjà son propre node-gyp aux scripts d'installation : cette copie ne sert pas. À retirer quand node-gyp acceptera tar 8."
+}
