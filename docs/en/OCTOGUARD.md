@@ -101,7 +101,7 @@ Plain-language notes:
 
 - **Majuscules abusives**: only kicks in on messages of at least `min_length` characters that are over `threshold_percent` uppercase. A short "OK!" is fine; a 40-character all-caps rant is not.
 - **Filtre de domaines**: `mode: "blacklist"` blocks the listed domains; `mode: "whitelist"` blocks every link **except** the listed ones (handy for a strict community).
-- **Regex** is the most powerful, and you never have to fear a bad pattern: OctoGuard runs it through Google's `re2` engine, which is mathematically immune to the "catastrophic backtracking" that can freeze a normal regex. A clumsy rule might match too much, but it will **never** hang your server.
+- **Regex** is the most powerful, and you never have to fear a bad pattern: OctoGuard runs it through Google's `re2` engine, which is mathematically immune to the "catastrophic backtracking" that can freeze a normal regex. A pattern that repeats too much (like `(a{1,50}){1,20}`) is refused when you save it, and very long texts are read in chunks with a time limit. A clumsy rule might match too much, but it won't hang your server.
 
 ---
 
@@ -324,7 +324,7 @@ That's correct and expected. OctoGuard with zero rules does nothing. Create your
 That's exactly what test mode is for. A rule in "Test (dry-run)" only logs to the Journal, it never touches a message. Watch it, then promote it when you trust it.
 
 **Can a bad regex freeze my instance?**
-No. OctoGuard uses Google's `re2`, a linear-time engine immune to catastrophic backtracking. A pattern that would hang a normal regex engine simply runs safely here.
+No. OctoGuard uses Google's `re2`, a linear-time engine immune to catastrophic backtracking. Patterns that are too heavy are refused when you save them, and long texts are read under a time limit.
 
 **Does any of this leave my server?**
 No. OctoGuard is native to your Nodyx instance. The only thing that can leave is what *you* configure in Webhooks, signed and pointed at a URL you chose.

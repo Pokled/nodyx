@@ -34,7 +34,7 @@
 			onchange(res.rule)
 		} catch (e: any) {
 			onchange(before)
-			error = e?.code === 'RE2_REQUIRED' ? tFn('og2.err_re2') : tFn('og2.err_save')
+			error = e?.code === 'RE2_REQUIRED' ? tFn('og2.err_re2') : e?.code === 'PATTERN_TOO_HEAVY' ? tFn('og2.err_heavy') : tFn('og2.err_save')
 		} finally {
 			busy = false
 		}

@@ -11,6 +11,7 @@
 
 import safeRegex from 'safe-regex'
 import { tallyMentions } from './mentionTally'
+import { patternWeight, testBounded, MAX_PATTERN_WEIGHT, type BoundedRegex } from './regexCost'
 import type {
   AutomodRuleRow,
   AutomodRuleParams,
@@ -43,6 +44,7 @@ export function compileSafeRegex(pattern: string, flags: string = 'i'): SafeRege
   // détectés par safe-regex pour défense en profondeur. Mode strict
   // (re2 présent) : on saute safe-regex (re2 fait mieux, garantie
   // mathématique de matching linéaire).
+  if (patternWeight(pattern) > MAX_PATTERN_WEIGHT) return null
   if (!_re2 && !safeRegex(pattern)) {
     return null
   }
@@ -68,6 +70,8 @@ export interface PatternAssessment {
   compiles: boolean
   /** Message d'erreur explicite pour l'admin, null si tout va bien. */
   reason:   string | null
+  /** Refus à traduire côté page. */
+  code?:    'PATTERN_TOO_HEAVY'
 }
 
 /**
@@ -87,6 +91,10 @@ export function assessPatternSafety(pattern: string, flags: string = 'i'): Patte
 
   if (pattern.length > 500) {
     return { valid: false, safe: false, compiles: false, reason: 'Pattern trop long (max 500 caractères)' }
+  }
+
+  if (patternWeight(pattern) > MAX_PATTERN_WEIGHT) {
+    return { valid: false, safe: false, compiles: false, code: 'PATTERN_TOO_HEAVY', reason: 'Pattern trop lourd : diminue les répétitions, par exemple {1,50}.' }
   }
 
   const safe = safeRegex(pattern)
@@ -176,16 +184,35 @@ function shortExcerpt(s: string, max = 120): string {
 
 // ─── Matcher 1 : regex (le seul qui utilise re2) ─────────────────────────────
 
+// Expressions déjà compilées (avant : recompilées à chaque message). Bornée.
+const COMPILED_MAX = 200
+const compiled = new Map<string, { re: BoundedRegex; weight: number } | null>()
+
+function compiledRule(pattern: string, flags: string): { re: BoundedRegex; weight: number } | null {
+  const key = flags + '/' + pattern
+  const known = compiled.get(key)
+  if (known !== undefined) return known
+  const re = compileSafeRegex(pattern, flags) as BoundedRegex | null
+  const weight = patternWeight(pattern)
+  if (weight > MAX_PATTERN_WEIGHT) console.warn(`[octoguard] regex rule ignored, pattern too heavy (${weight} > ${MAX_PATTERN_WEIGHT})`)
+  const entry = re ? { re, weight } : null
+  if (compiled.size >= COMPILED_MAX) compiled.delete(compiled.keys().next().value!)
+  compiled.set(key, entry)
+  return entry
+}
+
 export const matchRegex: Matcher = (ctx, params) => {
   try {
     const pattern = params.pattern
     if (!pattern || typeof pattern !== 'string') return null
     const flags = typeof params.flags === 'string' ? params.flags : 'i'
 
-    const re = compileSafeRegex(pattern, flags)
-    if (!re) return null  // pattern invalide
+    const rule = compiledRule(pattern, flags)
+    if (!rule) return null  // pattern invalide ou trop lourd
 
-    if (!re.test(ctx.content)) return null
+    const { matched, exhausted } = testBounded(rule.re, pattern, rule.weight, ctx.content, flags.includes('y'))
+    if (exhausted) console.warn(`[octoguard] regex rule out of time on a ${ctx.content.length}-char text, end not read`)
+    if (!matched) return null
 
     // Pour l'excerpt on regrette de ne pas avoir match[0] facilement avec re2,
     // on utilise donc le contexte court.
