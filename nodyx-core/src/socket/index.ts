@@ -5,6 +5,7 @@ import { registerWhisperHandlers } from './whisper'
 import { registerCanvasHandlers }  from './canvas'
 import { registerActivityHandlers } from './activity'
 import { checkRateLimit } from './rateLimiter'
+import { protectSocket, reportSocketError } from './protect'
 import { Server, Socket } from 'socket.io'
 import jwt from 'jsonwebtoken'
 import sanitizeHtml from 'sanitize-html'
@@ -104,9 +105,16 @@ async function authenticateSocket(socket: Socket, next: (err?: Error) => void) {
 // ── Handler registration ──────────────────────────────────────────────────────
 
 export function registerSocketIO(server: Server): void {
-  server.use(authenticateSocket)
+  // Une panne de Redis ici refuse la connexion proprement
+  server.use((socket, next) => {
+    authenticateSocket(socket, next).catch((err) => {
+      reportSocketError('authenticate', err)
+      next(new Error('Unavailable'))
+    })
+  })
 
   server.on('connection', (socket: Socket) => {
+    protectSocket(socket) // avant tout socket.on
     const { userId, username } = socket.data
 
     // Join personal room for push notifications (sync — needed immediately)
