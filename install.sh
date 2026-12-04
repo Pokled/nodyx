@@ -878,6 +878,10 @@ T_EN[slug_unavailable]="%s.nodyx.org is not available (%s): choose another name.
 T_FR[slug_unavailable]="%s.nodyx.org n'est pas disponible (%s) : choisis un autre nom."
 T_EN[slug_unavailable_yes]="%s.nodyx.org is not available (%s): run the installer again with --slug=another-name. Nothing was changed."
 T_FR[slug_unavailable_yes]="%s.nodyx.org n'est pas disponible (%s) : relance l'installeur avec --slug=autre-nom. Rien n'a été modifié."
+T_EN[name_misleading]="The name « %s » looks like an official Nodyx service (it contains « nodyx » or a word like admin, support, login): choose another name."
+T_FR[name_misleading]="Le nom « %s » ressemble à un service officiel de Nodyx (il contient « nodyx » ou un mot comme admin, support, login) : choisis un autre nom."
+T_EN[name_misleading_yes]="The name « %s » looks like an official Nodyx service: run the installer again with --name=\"Another name\". Nothing was changed."
+T_FR[name_misleading_yes]="Le nom « %s » ressemble à un service officiel de Nodyx : relance l'installeur avec --name=\"Autre nom\". Rien n'a été modifié."
 T_EN[slug_check_unknown]="Could not check the name with the directory (offline?): continuing; it will be checked again at registration."
 T_FR[slug_check_unknown]="Impossible de vérifier le nom auprès de l'annuaire (hors ligne ?) : on continue, il sera revérifié à l'inscription."
 T_EN[slug_taken_late]="%s.nodyx.org was taken by someone else during the installation. Nothing has been sent to that name. Run the installer again with --slug=another-name."
@@ -2373,11 +2377,14 @@ esac
 # Obligatoire en relais (c'est l'adresse de l'instance) et en mode automatique
 # (adresse publique de l'instance). Avant le 04/10/2026, un nom déjà pris
 # n'était découvert qu'à l'inscription, l'instance déjà compilée pour lui.
-# _nodyx_slug_check <slug> : available | taken | reserved | invalid | unknown
+# _nodyx_slug_check <slug> <nom> : available | taken | reserved | invalid | name | unknown
+# « name » : le NOM se fait passer pour Nodyx ou son équipe (« Nodyx Support »).
+# Vérifié ici, avant de compiler, et pas seulement à l'inscription finale.
 _nodyx_slug_check() {
   local r
-  r="$(curl -s --max-time 8 "https://nodyx.org/api/directory/check/$1" 2>/dev/null || true)"
+  r="$(curl -s --max-time 8 -G --data-urlencode "name=$2" "https://nodyx.org/api/directory/check/$1" 2>/dev/null || true)"
   case "$r" in
+    *'"reason":"misleading_name"'*) echo name ;;
     *'"available":true'*)    echo available ;;
     *'"reason":"taken"'*)    echo taken ;;
     *'"reason":"reserved"'*) echo reserved ;;
@@ -2388,10 +2395,16 @@ _nodyx_slug_check() {
 if $RELAY_MODE || $DOMAIN_IS_AUTO; then
   while true; do
     info "$(printf "$(t slug_checking)" "$COMMUNITY_SLUG")"
-    _SLUG_STATE="$(_nodyx_slug_check "$COMMUNITY_SLUG")"
+    _SLUG_STATE="$(_nodyx_slug_check "$COMMUNITY_SLUG" "$COMMUNITY_NAME")"
     case "$_SLUG_STATE" in
       available) ok "$(printf "$(t slug_available)" "$COMMUNITY_SLUG")"; break ;;
       unknown)   warn "$(t slug_check_unknown)"; break ;;
+      name)
+        $_AUTO_YES && die "$(printf "$(t name_misleading_yes)" "$COMMUNITY_NAME")"
+        warn "$(printf "$(t name_misleading)" "$COMMUNITY_NAME")"
+        COMMUNITY_NAME=""
+        prompt COMMUNITY_NAME "$(t prompt_community_name)"
+        continue ;;
     esac
     $_AUTO_YES && die "$(printf "$(t slug_unavailable_yes)" "$COMMUNITY_SLUG" "$_SLUG_STATE")"
     warn "$(printf "$(t slug_unavailable)" "$COMMUNITY_SLUG" "$_SLUG_STATE")"
