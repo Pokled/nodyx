@@ -11,6 +11,7 @@
 	import ShieldBanner from '$lib/components/octoguard/ShieldBanner.svelte';
 	import { precheckMessage, type Nudge } from '$lib/octoguard/nudge';
 	import { untrack } from 'svelte';
+	import { findInitial, type CatNode } from '$lib/forum/categorieInitiale';
 
 	const tFn = $derived($t)
 
@@ -37,8 +38,6 @@
 	}
 
 	// ── Sélecteur catégorie / sous-catégorie ──────────────────────────────
-	type CatNode = { id: string; name: string; post_min_role?: string; children: CatNode[] };
-
 	// Rôle de l'utilisateur courant vs post_min_role de la catégorie. Un
 	// non-membre vaut -1, donc en dessous de 'member' : le back tranche pour de
 	// bon (routes/forums.ts), ceci ne fait qu'éviter d'afficher un choix voué au 403.
@@ -48,16 +47,6 @@
 		return userRank >= (RANK[cat.post_min_role ?? 'member'] ?? 0);
 	}
 
-	function findInitial(cats: CatNode[], targetId: string): { parentId: string; subId: string | null } {
-		for (const cat of cats) {
-			if (cat.id === targetId && canPostIn(cat)) return { parentId: cat.id, subId: null };
-			for (const child of cat.children ?? []) {
-				if (child.id === targetId && canPostIn(child)) return { parentId: cat.id, subId: child.id };
-			}
-		}
-		return { parentId: cats[0]?.id ?? targetId, subId: null };
-	}
-
 	// N'expose que les catégories où l'utilisateur peut réellement ouvrir un fil.
 	const rootCategories = $derived(
 		((data.categories ?? []) as CatNode[])
@@ -65,7 +54,7 @@
 			.map(c => ({ ...c, children: (c.children ?? []).filter(canPostIn) }))
 	);
 	const noCategory = $derived(rootCategories.length === 0);
-	const initial        = $derived(findInitial(rootCategories, data.currentCategoryId ?? ''));
+	const initial        = $derived(findInitial(rootCategories, data.currentCategoryId ?? '', canPostIn));
 
 	let selectedParentId = $state(untrack(() => initial.parentId));
 	let selectedSubId    = $state<string | null>(untrack(() => initial.subId));

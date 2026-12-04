@@ -3,6 +3,7 @@
 	import { t } from '$lib/i18n';
 	import { browser } from '$app/env';
 	import { measureValue, type MeasureCtx, type MeasureItem } from '$lib/homepage/measures';
+	import { statsVisibles } from '$lib/homepage/statsVisibles';
 	const tFn = $derived($t);
 
 	interface Props {
@@ -117,11 +118,11 @@
 		}),
 	};
 
-	const visibleStats = $derived(
-		statTypes
-			.filter(s => s in allStats)
-			.map(s => allStats[s]())
-	);
+	// À zéro, la case ne s'affiche pas (statsVisibles juge sur le vrai chiffre).
+	const real = $derived<Record<string, number>>({
+		members: memberCount, online: onlineCount, threads: threadCount, posts: postCount,
+	});
+	const visibleStats = $derived(statsVisibles(statTypes, Object.keys(allStats), real).map(s => allStats[s]()));
 </script>
 
 {#if chosen}
@@ -137,6 +138,7 @@
 		</div>
 	{/if}
 {:else}
+{#if visibleStats.length}
 <div class="sb flex flex-wrap items-stretch gap-0.5">
 	{#each visibleStats as stat (stat.key)}
 		<div class="sb-cell flex flex-col items-center justify-center px-6 py-2 gap-0.5"
@@ -161,6 +163,7 @@
 		</div>
 	{/each}
 </div>
+{/if}
 {/if}
 
 <style>
