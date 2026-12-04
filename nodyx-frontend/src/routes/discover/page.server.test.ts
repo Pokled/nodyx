@@ -44,7 +44,8 @@ describe('/discover — load', () => {
 
 		const result = (await load(fakeEvent({ q: 'test' }))) as { error: string | null; results: unknown[] };
 
-		expect(result.error).toBe('Impossible de contacter le répertoire Nodyx.');
+		// Un code, pas une phrase : la page le traduit dans la langue du lecteur.
+		expect(result.error).toBe('unavailable');
 		expect(result.results).toEqual([]);
 	});
 

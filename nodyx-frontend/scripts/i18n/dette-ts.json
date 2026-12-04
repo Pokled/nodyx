@@ -39,7 +39,6 @@
   "routes/canvas/+page.server.ts": 1,
   "routes/communities/[slug]/+page.server.ts": 6,
   "routes/communities/[slug]/admin/grades/+page.server.ts": 10,
-  "routes/discover/+page.server.ts": 1,
   "routes/dm/[id]/+page.server.ts": 1,
   "routes/forum/[category]/[thread]/+page.server.ts": 10,
   "routes/forum/[category]/+page.server.ts": 1,
