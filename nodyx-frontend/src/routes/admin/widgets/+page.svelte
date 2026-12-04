@@ -28,6 +28,8 @@
 
 	// ── State ────────────────────────────────────────────────────────────────
 	let installed    = $state<InstalledWidget[]>([])
+	// Installer un widget (code exécuté chez tous les visiteurs) : propriétaire seulement
+	const isOwner = $derived(((page.data as any).access?.role ?? null) === 'owner')
 	let loadingList  = $state(true)
 
 	// Upload state
@@ -396,7 +398,9 @@
 				</div>
 
 				<div class="p-4">
-					{#if step === 'idle'}
+					{#if !isOwner}
+						<p class="text-xs" style="color:#9ca3af">{tFn('widg.owner_only')}</p>
+					{:else if step === 'idle'}
 						<!-- Drag & drop zone -->
 						<div
 							role="button"
@@ -767,7 +771,7 @@
 										</svg>
 										{tFn('widg.installed_badge')}
 									</span>
-								{:else}
+								{:else if isOwner}
 									<button
 										onclick={() => installDemo(demo.id)}
 										disabled={demoInstalling}
@@ -921,7 +925,7 @@
 							</svg>
 							{tFn('widg.installed_badge')}
 						</span>
-					{:else}
+					{:else if isOwner}
 						<button
 							onclick={() => demoModal && installDemo(demoModal.id)}
 							disabled={demoInstalling}

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify'
-import { adminOnly }  from '../middleware/adminOnly'
+import { adminOnly, ownerOnly }  from '../middleware/adminOnly'
 import { rateLimit }  from '../middleware/rateLimit'
 import AdmZip         from 'adm-zip'
 import path           from 'path'
@@ -103,7 +103,7 @@ export async function widgetDemoRoutes(app: FastifyInstance) {
   })
 
   // ── POST /admin/widget-store/demo/:id/install — install en 1 clic (admin) ───
-  app.post('/admin/widget-store/demo/:id/install', { preHandler: [rateLimit, adminOnly] }, async (request, reply) => {
+  app.post('/admin/widget-store/demo/:id/install', { preHandler: [rateLimit, ownerOnly] }, async (request, reply) => {
     const { id } = request.params as { id: string }
     const demo = DEMO_WIDGETS[id]
     if (!demo) return reply.code(404).send({ error: 'Démo introuvable' })
