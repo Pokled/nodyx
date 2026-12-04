@@ -42,6 +42,7 @@ export interface DirectoryInstance {
   lng: number | null;
   geo_city: string | null;
   archived_at: string | null;
+  trusted: boolean;
 }
 
 // Par défaut on exclut les instances archivées (vue principale propre).
@@ -53,7 +54,7 @@ export async function getAllInstances(opts: { includeArchived?: boolean } = {}):
     SELECT id, slug, name, description, url, ip, language, country,
            members, online, version, status, last_seen, registered_at,
            admin_email, blocked_reason, blocked_at, lat, lng, geo_city,
-           archived_at
+           archived_at, trusted
     FROM directory_instances
     ${where}
     ORDER BY registered_at DESC
@@ -193,6 +194,13 @@ export async function blockInstance(id: number, reason: string): Promise<void> {
     `UPDATE directory_instances SET status='banned', blocked_reason=$1, blocked_at=NOW() WHERE id=$2`,
     [reason, id]
   );
+}
+
+// « De confiance » : seuls les signalements de ces instances comptent pour la
+// liste noire partagée du réseau (core, GET /api/directory/blocklist).
+export async function setTrusted(id: number, trusted: boolean): Promise<void> {
+  const pool = getPool();
+  await pool.query(`UPDATE directory_instances SET trusted=$1 WHERE id=$2`, [trusted, id]);
 }
 
 export async function unblockInstance(id: number): Promise<void> {

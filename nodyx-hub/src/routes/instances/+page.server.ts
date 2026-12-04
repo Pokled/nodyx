@@ -1,6 +1,6 @@
 import type { PageServerLoad, Actions } from './$types';
 import { getAllInstances, archiveInactiveInstances, unarchiveInstance, pingInstance, geolocateAllMissing } from '$lib/server/pg.js';
-import { blockInstance, unblockInstance } from '$lib/server/pg.js';
+import { blockInstance, unblockInstance, setTrusted } from '$lib/server/pg.js';
 import { fail } from '@sveltejs/kit';
 
 export const load: PageServerLoad = async () => {
@@ -19,6 +19,15 @@ export const actions: Actions = {
     if (!reason) return fail(400, { error: 'Raison requise' });
     await blockInstance(id, reason);
     return { success: true, action: 'block' };
+  },
+  // Marque « de confiance » : ses signalements d'adresses comptent pour la liste noire du réseau
+  trust: async ({ request }) => {
+    const form    = await request.formData();
+    const id      = Number(form.get('id'));
+    const trusted = form.get('trusted') === 'true';
+    if (!id) return fail(400, { error: 'ID manquant' });
+    await setTrusted(id, trusted);
+    return { success: true, action: 'trust' };
   },
   unblock: async ({ request }) => {
     const form = await request.formData();
