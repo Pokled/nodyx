@@ -28,7 +28,7 @@
 			})
 			if (!res.ok) {
 				const j = await res.json().catch(() => ({}))
-				resetLinkError = j.error ?? tFn('amem.err_gen_link')
+				resetLinkError = j.code === 'RANK_TOO_LOW' ? tFn('amem.err_reset_rank') : (j.error ?? tFn('amem.err_gen_link'))
 			} else {
 				resetLinkResult = await res.json()
 			}
@@ -71,6 +71,8 @@
 		goto(`/admin/members/${userId}`)
 	}
 	const mayTarget  = (role: string) => isAdmin || (ROLE_RANK[access?.role ?? 'member'] ?? 9) < (ROLE_RANK[role] ?? 9)
+	// Un lien de réinitialisation ouvre le compte visé : strictement au-dessus, même pour un admin.
+	const mayResetLink = (role: string) => isAdmin && (ROLE_RANK[access?.role ?? 'member'] ?? 9) < (ROLE_RANK[role] ?? 9)
 	type SortKey = 'username' | 'role' | 'grade' | 'threads' | 'posts' | 'joined'
 	let roleFilter = $state<string>('all')
 	let sortKey    = $state<SortKey | null>(null)
@@ -320,7 +322,7 @@
 										{tFn('amem.action_grade')}
 									</a>
 									{/if}
-									{#if isAdmin}
+									{#if mayResetLink(member.role)}
 									<button type="button" role="menuitem" class="adm-menu-item" disabled={generatingFor === member.user_id}
 									        onclick={() => { closeMenu(menuId); generateResetLink(member.user_id) }}>
 										<svg fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
