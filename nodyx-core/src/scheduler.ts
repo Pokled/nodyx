@@ -220,6 +220,54 @@ export async function announceThreadsToDirectory() {
   }
 }
 
+// ── Inventaire : ce que l'instance partage ENCORE ────────────────────────────
+// L'annuaire retire du réseau tout ce qui n'est plus dans ces listes : un sujet
+// supprimé ou retiré de la mise en avant, un événement supprimé ou passé privé.
+// Mêmes critères que announceThreadsToDirectory / announceEventsToDirectory.
+// En cas de doute (pas de communauté, base en erreur) on n'envoie RIEN :
+// une liste vide retirerait tout.
+
+export async function syncNetworkInventory() {
+  if (process.env.NODYX_GLOBAL_INDEXING !== 'true') return
+  const token        = process.env.DIRECTORY_TOKEN
+  const directoryUrl = (process.env.DIRECTORY_API_URL ?? 'https://nodyx.org').replace(/\/$/, '')
+  if (!token) return
+
+  try {
+    const communityId = await getInstanceCommunityId()
+    if (!communityId) return
+
+    const sujets = await db.query<{ id: string }>(
+      `SELECT t.id FROM threads t
+         JOIN categories c ON c.id = t.category_id
+        WHERE t.is_indexed = true AND t.is_featured = true AND c.community_id = $1`,
+      [communityId]
+    )
+    // Annulés compris : la page Découvrir sait les afficher « Annulé ».
+    const evenements = await db.query<{ id: string }>(`SELECT id FROM events WHERE is_public = true`)
+
+    const res = await fetch(`${directoryUrl}/api/directory/search/inventory`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({
+        token,
+        threads: sujets.rows.map(r => r.id),
+        events:  evenements.rows.map(r => r.id),
+      }),
+      signal:  AbortSignal.timeout(15_000),
+    })
+    if (res.ok) {
+      const json = await res.json().catch(() => null) as { removed?: number } | null
+      const removed = json?.removed ?? 0
+      if (removed) console.log(`[Scheduler] Réseau — ${removed} contenu(s) retiré(s)`)
+    } else {
+      console.warn(`[Scheduler] Network inventory failed: HTTP ${res.status}`)
+    }
+  } catch (err) {
+    console.error('[Scheduler] Network inventory error:', err)
+  }
+}
+
 // ── Announce events (Gossip Protocol) ────────────────────────────────────────
 
 export async function announceEventsToDirectory() {
@@ -490,6 +538,10 @@ export function startScheduler(io: Server) {
 
     setTimeout(() => announceEventsToDirectory(), 90_000)
     setInterval(() => announceEventsToDirectory(), GLOBAL_INDEX_INTERVAL_MS)
+
+    // Retrait de ce qui n'est plus partagé (2 min au démarrage, puis toutes les heures)
+    setTimeout(() => syncNetworkInventory(), 120_000)
+    setInterval(() => syncNetworkInventory(), 60 * 60 * 1000)
   }
 
   // Membres en live (D-E4) : un appel groupé à Twitch toutes les 2 minutes (20 s au démarrage)
