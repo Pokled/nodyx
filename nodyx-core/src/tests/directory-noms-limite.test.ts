@@ -43,6 +43,8 @@ beforeEach(() => {
   vi.mocked(redis.incr).mockResolvedValue(1)
   vi.mocked(redis.ttl).mockResolvedValue(3600)
   // 1er appel : slug libre ; 2e : l'insertion.
+  // Par défaut (activation en arrière-plan comprise) : une réponse vide.
+  vi.mocked(db.query).mockResolvedValue({ rows: [] } as never)
   vi.mocked(db.query)
     .mockResolvedValueOnce({ rows: [] } as never)
     .mockResolvedValueOnce({ rows: [{ id: 1, slug: 'x', name: 'x', url: 'https://x', status: 'pending' }] } as never)
@@ -98,7 +100,7 @@ describe('POST /api/directory/register — 3 inscriptions par adresse et par jou
     vi.mocked(redis.incr).mockResolvedValueOnce(3)
     expect((await inscrire('Club A', 'club-a')).statusCode).toBe(201)
 
-    vi.mocked(db.query).mockReset().mockResolvedValueOnce({ rows: [] } as never)
+    vi.mocked(db.query).mockReset().mockResolvedValue({ rows: [] } as never).mockResolvedValueOnce({ rows: [] } as never)
     vi.mocked(redis.incr).mockResolvedValueOnce(4)
     const res = await inscrire('Club B', 'club-b')
     expect(res.statusCode).toBe(429)
@@ -112,13 +114,13 @@ describe('POST /api/directory/register — 3 inscriptions par adresse et par jou
     expect(redis.expire).toHaveBeenCalledWith('rate:dir-register:127.0.0.1', 86400)
   })
   it('une réinstallation (slug déjà pris, 409) ne consomme rien', async () => {
-    vi.mocked(db.query).mockReset().mockResolvedValueOnce({ rows: [{ id: 9 }] } as never)
+    vi.mocked(db.query).mockReset().mockResolvedValue({ rows: [] } as never).mockResolvedValueOnce({ rows: [{ id: 9 }] } as never)
     const res = await inscrire('Club A', 'club-a')
     expect(res.statusCode).toBe(409)
     expect(redis.incr).not.toHaveBeenCalled()
   })
   it('si l’écriture échoue, le compteur est rendu', async () => {
-    vi.mocked(db.query).mockReset()
+    vi.mocked(db.query).mockReset().mockResolvedValue({ rows: [] } as never)
       .mockResolvedValueOnce({ rows: [] } as never)
       .mockRejectedValueOnce(new Error('base coupée'))
     const res = await inscrire('Club A', 'club-a')
