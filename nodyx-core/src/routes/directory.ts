@@ -23,6 +23,9 @@ async function searchRateLimit(request: FastifyRequest, reply: FastifyReply): Pr
 // installation en fait une ; 3 laissent de la marge pour les essais.
 const REGISTER_PER_DAY = 3;
 
+// Taille maximale de chaque liste de /search/inventory (sujets, événements).
+const INVENTORY_MAX = 10_000;
+
 const CF_BASE = 'https://api.cloudflare.com/client/v4';
 
 async function cfRequest(method: string, path: string, body?: object) {
@@ -553,6 +556,51 @@ export default async function directoryRoutes(app: FastifyInstance) {
   });
 
   // ── Global Search (SPEC 010) ──────────────────────────────────────────────
+
+  // POST /api/directory/search/inventory — ce qu'une instance partage ENCORE
+  //
+  // Avant le 04/12/2026, rien ne retirait un contenu du réseau : un sujet ou
+  // un événement supprimé (ou retiré de la mise en avant) restait affiché dans
+  // Découvrir pour toujours (spam déjà supprimé chez lui, sujets de test).
+  // L'instance envoie la liste complète de ce qu'elle partage ; l'annuaire
+  // retire de CETTE instance (jeton) tout ce qui n'y est plus. Ainsi la façon
+  // dont le contenu a disparu (suppression, catégorie, compte fermé…) ne
+  // compte pas.
+  app.post<{ Body: { token?: string; threads?: unknown; events?: unknown } }>(
+    '/directory/search/inventory',
+    async (req, reply) => {
+      const { token, threads, events } = req.body ?? {};
+      if (!token) return reply.status(400).send({ error: 'token required', code: 'TOKEN_REQUIRED' });
+
+      // Les deux listes sont obligatoires : une liste absente ne doit JAMAIS
+      // être lue comme « plus rien », ce qui viderait l'instance du réseau.
+      const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const valide = (l: unknown): l is string[] =>
+        Array.isArray(l) && l.length <= INVENTORY_MAX && l.every((id) => typeof id === 'string' && UUID_RE.test(id));
+      if (!valide(threads) || !valide(events)) {
+        return reply.status(400).send({ error: 'threads and events must be lists of ids', code: 'INVENTORY_INVALID' });
+      }
+
+      const instance = await db.query(
+        `SELECT slug FROM directory_instances WHERE token = $1 AND status = 'active' LIMIT 1`,
+        [token]
+      );
+      if (!instance.rows[0]) return reply.status(403).send({ error: 'invalid token', code: 'TOKEN_INVALID' });
+      const slug = instance.rows[0].slug;
+
+      let retires = 0;
+      for (const [type, ids] of [['thread', threads], ['event', events]] as const) {
+        const { rowCount } = await db.query(
+          `DELETE FROM network_index
+            WHERE instance_slug = $1 AND content_type = $2
+              AND NOT (content_id = ANY($3::uuid[]))`,
+          [slug, type, ids]
+        );
+        retires += rowCount ?? 0;
+      }
+      return reply.send({ ok: true, removed: retires });
+    }
+  );
 
   // POST /api/directory/search/announce — instances push their public threads
   app.post<{ Body: { token: string; threads: any[] } }>(
