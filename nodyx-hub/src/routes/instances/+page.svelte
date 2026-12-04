@@ -164,6 +164,9 @@
                 {#if inst.blocked_reason}
                   <div style="font-size:0.7rem;color:#ef4444;margin-top:2px;">⚠ {inst.blocked_reason}</div>
                 {/if}
+                {#if inst.trusted}
+                  <div style="font-size:0.7rem;color:#10b981;margin-top:2px;" title="Ses signalements d'adresses comptent pour la liste noire du réseau">De confiance</div>
+                {/if}
               </td>
               <!-- URL -->
               <td style="padding:0.75rem 1rem;">
@@ -195,6 +198,21 @@
                       "
                       title="Contacter cette instance et mettre à jour 'last_seen' si elle répond"
                     >🔄 Ping</button>
+                  </form>
+                  <form method="POST" action="?/trust" use:enhance>
+                    <input type="hidden" name="id" value={inst.id} />
+                    <input type="hidden" name="trusted" value={inst.trusted ? 'false' : 'true'} />
+                    <button
+                      type="submit"
+                      style="
+                        padding:0.25rem 0.5rem;font-size:0.7rem;cursor:pointer;
+                        border-radius:4px;
+                        background:{inst.trusted ? 'rgba(100,116,139,0.12)' : 'rgba(16,185,129,0.12)'};
+                        color:{inst.trusted ? '#94a3b8' : '#6ee7b7'};
+                        border:1px solid {inst.trusted ? 'rgba(100,116,139,0.3)' : 'rgba(16,185,129,0.3)'};
+                      "
+                      title="Seuls les signalements d'adresses des instances de confiance comptent pour la liste noire du réseau"
+                    >{inst.trusted ? 'Retirer la confiance' : 'Faire confiance'}</button>
                   </form>
                   {#if inst.status !== 'banned'}
                     <button
