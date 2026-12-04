@@ -25,6 +25,13 @@ cat > "$W/bin/curl" <<'EOF'
 #!/bin/bash
 url="${*: -1}"; slug="${url##*/}"
 echo "$slug" >> "$DIR/demandes"
+# Le nom (curl -G --data-urlencode "name=…") : l'annuaire refuse ceux qui imitent Nodyx.
+for a in "$@"; do
+  if [[ "$a" == name=* ]]; then
+    echo "${a#name=}" >> "$DIR/noms"
+    [[ "$a" == *odyx* ]] && { printf '{"slug":"%s","available":false,"reason":"misleading_name"}' "$slug"; exit 0; }
+  fi
+done
 r="$(grep -m1 "^$slug=" "$DIR/annuaire" | cut -d= -f2-)"
 [[ -n "$r" ]] && printf '%s' "$r" || exit 7
 EOF
@@ -36,15 +43,15 @@ check() { if eval "$2"; then PASS=$((PASS+1)); echo "  ✔ $1"; else FAIL=$((FAI
 # jouer <relais|auto> <auto-yes> <slug initial> <saisies…>
 jouer() {
   local mode="$1" yes="$2" slug="$3"; shift 3
-  printf '%s\n' "$@" > "$W/saisies"; : > "$W/demandes"
+  printf '%s\n' "$@" > "$W/saisies"; : > "$W/demandes"; : > "$W/noms"
   GOT="$(PATH="$W/bin:$PATH" DIR="$W" bash -c "
     t() { printf '%s' \"\$1\"; }; info() { :; }; ok() { :; }; warn() { echo \"WARN \$1\"; }; die() { echo \"DIE \$1\"; exit 1; }
     slugify() { echo \"\$1\" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g'; }
     prompt() { local v; v=\"\$(head -1 '$W/saisies')\"; sed -i 1d '$W/saisies'; printf -v \"\$1\" '%s' \"\$v\"; }
     RELAY_MODE=$([[ $mode == relais ]] && echo true || echo false); DOMAIN_IS_AUTO=$([[ $mode == auto ]] && echo true || echo false)
-    _AUTO_YES=$yes; COMMUNITY_SLUG='$slug'; DOMAIN='$slug.nodyx.org'
+    _AUTO_YES=$yes; COMMUNITY_SLUG='$slug'; DOMAIN='$slug.nodyx.org'; COMMUNITY_NAME='${NOM:-Ma communauté}'
     $(cat "$W/block")
-    echo \"FIN slug=\$COMMUNITY_SLUG domaine=\$DOMAIN\"" 2>&1)"; CODE=$?
+    echo \"FIN slug=\$COMMUNITY_SLUG domaine=\$DOMAIN nom=\$COMMUNITY_NAME\"" 2>&1)"; CODE=$?
 }
 
 check "bloc de vérification trouvé dans install.sh" '[[ -s "$W/block" ]]'
@@ -67,6 +74,14 @@ jouer relais true pris
 check "--yes et nom pris : arrêt AVANT toute modification" '[[ $CODE -ne 0 && "$GOT" == *"DIE slug_unavailable_yes"* ]]'
 jouer relais false inconnu
 check "annuaire injoignable : on continue (revérifié à l'inscription)" '[[ $CODE -eq 0 && "$GOT" == *slug_check_unknown* && "$GOT" == *"FIN slug=inconnu"* ]]'
+
+echo "── nom qui imite Nodyx (« Nodyx Support ») : refusé AVANT de compiler"
+jouer relais false libre
+check "le nom est envoyé à l'annuaire avec le slug" '[[ "$(cat "$W/noms")" == "Ma communauté" ]]'
+NOM="Nodyx Support" jouer relais false libre "Club Entraide"
+check "nom trompeur : un autre NOM est demandé, puis revérifié, le slug reste" '[[ $CODE -eq 0 && "$GOT" == *name_misleading* && "$GOT" == *"FIN slug=libre domaine=libre.nodyx.org nom=Club Entraide"* && "$(tr "\n" "|" < "$W/noms")" == "Nodyx Support|Club Entraide|" ]]'
+NOM="Nodyx Support" jouer relais true libre
+check "--yes et nom trompeur : arrêt AVANT toute modification" '[[ $CODE -ne 0 && "$GOT" == *"DIE name_misleading_yes"* ]]'
 
 echo "── mode automatique (sslip.io) : le domaine de l'instance ne change pas"
 jouer auto false pris libre

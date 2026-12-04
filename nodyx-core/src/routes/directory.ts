@@ -4,6 +4,7 @@ import sanitizeHtml from 'sanitize-html';
 import { db, redis } from '../config/database';
 import { getClientIp, estPubliquementRoutable } from '../utils/clientIp'
 import { isReservedSlug } from '../utils/reservedSlugs'
+import { estTrompeur } from '../utils/nomsTrompeurs'
 import { resolveSsrfSafe } from '../utils/ssrfGuard'
 
 // Strict rate-limit for public search endpoint (30 req/min per IP)
@@ -17,6 +18,10 @@ async function searchRateLimit(request: FastifyRequest, reply: FastifyReply): Pr
     return reply.code(429).send({ error: 'Too many requests', code: 'RATE_LIMITED' });
   }
 }
+
+// Nouvelles inscriptions à l'annuaire par adresse et par jour. Une vraie
+// installation en fait une ; 3 laissent de la marge pour les essais.
+const REGISTER_PER_DAY = 3;
 
 const CF_BASE = 'https://api.cloudflare.com/client/v4';
 
@@ -151,12 +156,19 @@ export default async function directoryRoutes(app: FastifyInstance) {
   // slug sans recompiler, et le frontend appelait le domaine d'une AUTRE
   // communauté. Ne révèle rien de plus que POST /register (409) : ni statut,
   // ni url, ni nom. Mêmes règles de format et de réservation que /register.
-  app.get<{ Params: { slug: string } }>('/directory/check/:slug', { preHandler: [searchRateLimit] }, async (req, reply) => {
+  app.get<{ Params: { slug: string }; Querystring: { name?: string } }>('/directory/check/:slug', { preHandler: [searchRateLimit] }, async (req, reply) => {
     const slug = String(req.params.slug ?? '');
+    // Le nom aussi (facultatif) : l'installeur l'apprend ici, avant de compiler,
+    // plutôt qu'au refus de l'inscription finale.
+    if (estTrompeur(typeof req.query.name === 'string' ? req.query.name : '')) {
+      return reply.send({ slug, available: false, reason: 'misleading_name' });
+    }
     if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(slug)) {
       return reply.send({ slug, available: false, reason: 'invalid' });
     }
-    if (isReservedSlug(slug)) {
+    // Un slug trompeur (nodyx-support…) répond « reserved » : l'installeur
+    // connaît déjà cette raison et demande un autre nom.
+    if (isReservedSlug(slug) || estTrompeur(slug)) {
       return reply.send({ slug, available: false, reason: 'reserved' });
     }
     const existing = await db.query('SELECT id FROM directory_instances WHERE slug = $1', [slug]);
@@ -196,6 +208,16 @@ export default async function directoryRoutes(app: FastifyInstance) {
       });
     }
 
+    // Un nom qui se fait passer pour Nodyx ou son équipe (« Nodyx Support »,
+    // nodyx-login…) tromperait les visiteurs de l'annuaire public.
+    if (estTrompeur(slug) || estTrompeur(name)) {
+      return reply.status(400).send({
+        error: 'This name looks like an official Nodyx service',
+        code: 'NAME_MISLEADING',
+        hint: 'Choisis un autre nom : il ne doit contenir ni « nodyx » ni un mot comme admin, support ou login.',
+      });
+    }
+
     try {
       const parsed = new URL(url);
       if (parsed.protocol !== 'https:') {
@@ -217,16 +239,38 @@ export default async function directoryRoutes(app: FastifyInstance) {
       return reply.status(409).send({ error: 'Slug already taken' });
     }
 
+    // Au plus REGISTER_PER_DAY nouvelles communautés par adresse et par jour.
+    // Compté juste avant l'écriture : une réinstallation (409) ou une erreur
+    // de saisie ne consomme rien.
+    const cleLimite = `rate:dir-register:${getClientIp(req)}`;
+    const inscrites = await redis.incr(cleLimite);
+    if (inscrites === 1) await redis.expire(cleLimite, 24 * 3600);
+    if (inscrites > REGISTER_PER_DAY) {
+      const ttl = await redis.ttl(cleLimite);
+      reply.header('Retry-After', String(ttl > 0 ? ttl : 24 * 3600));
+      return reply.status(429).send({
+        error: 'Too many registrations from this address today',
+        code: 'REGISTER_LIMIT',
+        hint: 'Trop d\'inscriptions depuis cette adresse aujourd\'hui : réessaie demain.',
+      });
+    }
+
     const token = randomBytes(32).toString('hex');
     const subdomain = `${slug}.nodyx.org`;
 
-    const result = await db.query(
-      `INSERT INTO directory_instances
-         (slug, name, description, url, language, country, theme, version, token, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending')
-       RETURNING id, slug, name, url, status, registered_at`,
-      [slug, name, description ?? '', url, language, country ?? '', theme ?? '', version ?? '', token]
-    );
+    let result;
+    try {
+      result = await db.query(
+        `INSERT INTO directory_instances
+           (slug, name, description, url, language, country, theme, version, token, status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending')
+         RETURNING id, slug, name, url, status, registered_at`,
+        [slug, name, description ?? '', url, language, country ?? '', theme ?? '', version ?? '', token]
+      );
+    } catch (err) {
+      await redis.decr(cleLimite).catch(() => {}); // rien n'a été inscrit
+      throw err;
+    }
 
     const instance = result.rows[0];
 
