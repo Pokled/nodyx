@@ -14,6 +14,7 @@
 import type { Server, Socket } from 'socket.io'
 import { findOverlayByToken, touchOverlayLastSeen, type OverlayType } from '../services/streamer/overlayService'
 import { checkRateLimit } from './rateLimiter'
+import { protectSocket } from './protect'
 
 export const OVERLAY_NS = '/overlay'
 
@@ -35,6 +36,7 @@ export function registerOverlayNamespace(server: Server): void {
   })
 
   ns.on('connection', (socket: Socket) => {
+    protectSocket(socket) // avant tout socket.on
     const overlayId   = socket.data.overlayId as string
     const overlayType = socket.data.overlayType as OverlayType
     const createdBy   = socket.data.createdBy as string | null

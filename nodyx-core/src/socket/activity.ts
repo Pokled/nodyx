@@ -76,7 +76,7 @@ export async function activityRelay(
 }
 
 export function registerActivityHandlers(socket: Socket, server: Server): void {
-  socket.on('activity:send',         (m: SendMsg)     => void activityRelay(socket, server, 'send', m))
-  socket.on('activity:snapshot',     (m: SnapshotMsg) => void activityRelay(socket, server, 'snapshot', m))
-  socket.on('activity:sync_request', (m: SyncMsg)     => void activityRelay(socket, server, 'sync', m))
+  socket.on('activity:send',         (m: SendMsg)     => activityRelay(socket, server, 'send', m))
+  socket.on('activity:snapshot',     (m: SnapshotMsg) => activityRelay(socket, server, 'snapshot', m))
+  socket.on('activity:sync_request', (m: SyncMsg)     => activityRelay(socket, server, 'sync', m))
 }
