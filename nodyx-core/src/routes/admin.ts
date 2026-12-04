@@ -437,18 +437,36 @@ export default async function adminRoutes(app: FastifyInstance) {
   // POST /api/v1/admin/members/:userId/reset-link
   // Génère un lien de réinitialisation de mot de passe pour un membre.
   // Utile quand le SMTP n'est pas configuré — l'admin envoie le lien manuellement.
+  //
+  // Ce lien ouvre le compte de la personne visée : il faut donc être STRICTEMENT
+  // au-dessus d'elle (un admin vise un modérateur ou un membre, le propriétaire
+  // vise aussi les admins), jamais le propriétaire, jamais soi-même. Chaque lien
+  // fabriqué est noté dans le journal de l'équipe.
   app.post('/members/:userId/reset-link', {
     preHandler: [rateLimit, adminOnly],
   }, async (request, reply) => {
     const { userId } = request.params as { userId: string }
+    if (!UuidParam.test(userId ?? '')) return reply.code(400).send({ error: 'Invalid user id', code: 'VALIDATION_ERROR' })
+    const actorId     = request.user!.userId
+    const communityId = await getCommunityId()
 
-    const { rows: userRows } = await db.query<{ id: string; username: string; email: string; locale: string | null }>(
-      `SELECT id, username, email, locale FROM users WHERE id = $1`,
-      [userId]
+    const { rows: userRows } = await db.query<{ id: string; username: string; email: string; locale: string | null; role: string | null }>(
+      `SELECT u.id, u.username, u.email, u.locale, cm.role
+         FROM users u
+         LEFT JOIN community_members cm ON cm.user_id = u.id AND cm.community_id = $1
+        WHERE u.id = $2 AND u.is_system = false AND u.deleted_at IS NULL`,
+      [communityId, userId]
     )
-    if (!userRows[0]) return reply.code(404).send({ error: 'User not found' })
+    if (!userRows[0]) return reply.code(404).send({ error: 'User not found', code: 'NOT_FOUND' })
 
     const user = userRows[0]
+    const { rows: actorRows } = await db.query<{ role: string }>(
+      `SELECT role FROM community_members WHERE community_id = $1 AND user_id = $2`,
+      [communityId, actorId]
+    )
+    if (userId === actorId || user.role === 'owner' || rankOf(actorRows[0]?.role) <= rankOf(user.role)) {
+      return reply.code(403).send({ error: 'Cannot act on a member of equal or higher rank', code: 'RANK_TOO_LOW' })
+    }
 
     // Invalider les tokens existants non utilisés
     await db.query(
@@ -478,6 +496,8 @@ export default async function adminRoutes(app: FastifyInstance) {
         // SMTP configuré mais échec — on retourne quand même le lien
       }
     }
+
+    logAction(actorId, 'reset_link', 'user', userId, user.username, { email_sent: emailSent })
 
     return reply.send({
       username:   user.username,

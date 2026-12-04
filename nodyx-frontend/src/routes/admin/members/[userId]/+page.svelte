@@ -44,7 +44,7 @@
 
 	// Libellés des actions du journal (mêmes clés que la page Journal)
 	const KNOWN_AUDIT = new Set([
-		'ban_user', 'unban_user', 'kick_member', 'change_role', 'voice_kick', 'reveal_email', 'warn_user',
+		'ban_user', 'unban_user', 'kick_member', 'change_role', 'voice_kick', 'reveal_email', 'warn_user', 'reset_link',
 		'octoguard_delete_message', 'octoguard_mute_user', 'octoguard_unmute_user', 'octoguard_ban_temp_user',
 		'octoguard_notify', 'octoguard_action_undone',
 		'octoguard_ladder_applied', 'octoguard_ladder_proposed', 'octoguard_ladder_approved',
