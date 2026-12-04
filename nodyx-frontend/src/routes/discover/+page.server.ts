@@ -3,17 +3,18 @@ import { PUBLIC_DIRECTORY_URL } from '$app/env/public';
 
 const DIRECTORY_URL = (PUBLIC_DIRECTORY_URL ?? 'https://nodyx.org').replace(/\/$/, '');
 
-export const load: PageServerLoad = async ({ fetch, url }) => {
+export const load: PageServerLoad = async ({ url }) => {
 	const q        = url.searchParams.get('q')?.trim() ?? '';
-	const page     = url.searchParams.get('page') ?? '1';
+	const page     = Math.max(parseInt(url.searchParams.get('page') ?? '1', 10) || 1, 1);
 	const type     = url.searchParams.get('type') ?? 'all';   // all | thread | event
 	const upcoming = url.searchParams.get('upcoming') ?? '';
 
 	let results: any[] = [];
-	let error: string | null = null;
+	// Un code, pas une phrase : la page le traduit dans la langue du lecteur.
+	let error: 'unavailable' | null = null;
 
 	try {
-		const params = new URLSearchParams({ page, limit: '20', type });
+		const params = new URLSearchParams({ page: String(page), limit: '20', type });
 		if (q)        params.set('q', q);
 		if (upcoming) params.set('upcoming', upcoming);
 
@@ -28,11 +29,11 @@ export const load: PageServerLoad = async ({ fetch, url }) => {
 			const json = await res.json();
 			results = json.results ?? [];
 		} else {
-			error = 'Le moteur de recherche global est temporairement indisponible.';
+			error = 'unavailable';
 		}
 	} catch {
-		error = 'Impossible de contacter le répertoire Nodyx.';
+		error = 'unavailable';
 	}
 
-	return { q, page: parseInt(page, 10), results, error, type, upcoming };
+	return { q, page, results, error, type, upcoming };
 };
