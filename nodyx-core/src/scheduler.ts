@@ -7,6 +7,7 @@
 import { db, redis } from './config/database'
 import { Server } from 'socket.io'
 import { NODYX_VERSION } from './utils/version'
+import { htmlVersTexte } from './utils/texteBrut'
 import * as NotificationModel from './models/notification'
 import { getInstanceCommunityId } from './middleware/adminOnly'
 import { countActiveMembers } from './models/memberCount'
@@ -161,10 +162,8 @@ export async function announceThreadsToDirectory() {
       excerpt: string | null; reply_count: number; tags: string[]
     }>(
       `SELECT t.id, t.slug, t.title, t.category_id, c.slug AS category_slug,
-              LEFT(REGEXP_REPLACE(
-                (SELECT p.content FROM posts p WHERE p.thread_id = t.id ORDER BY p.created_at ASC LIMIT 1),
-                '<[^>]*>', '', 'g'
-              ), 250) AS excerpt,
+              -- Le HTML brut (borné) : htmlVersTexte en fait un texte lisible.
+              LEFT((SELECT p.content FROM posts p WHERE p.thread_id = t.id ORDER BY p.created_at ASC LIMIT 1), 4000) AS excerpt,
               (SELECT COUNT(*)::int FROM posts p WHERE p.thread_id = t.id) AS reply_count,
               ARRAY(
                 SELECT tg.name FROM tags tg
@@ -192,7 +191,7 @@ export async function announceThreadsToDirectory() {
       category_id:   t.category_id,
       category_slug: t.category_slug,
       title:         t.title,
-      excerpt:       t.excerpt ?? '',
+      excerpt:       htmlVersTexte(t.excerpt, 250),
       tags:          t.tags,
       reply_count:   t.reply_count,
       instance_url:  selfUrl,
@@ -236,7 +235,7 @@ export async function announceEventsToDirectory() {
       starts_at: string; ends_at: string | null; tags: string[]; is_cancelled: boolean;
     }>(
       `SELECT id, title,
-              LEFT(REGEXP_REPLACE(description, '<[^>]*>', '', 'g'), 250) AS description,
+              LEFT(description, 4000) AS description,
               location, starts_at, ends_at, tags, is_cancelled
        FROM events
        WHERE is_public = true
@@ -253,7 +252,7 @@ export async function announceEventsToDirectory() {
     const events = rows.map(e => ({
       event_id:      e.id,
       title:         e.title,
-      description:   e.description ?? '',
+      description:   htmlVersTexte(e.description, 250),
       location:      e.location,
       starts_at:     e.starts_at,
       ends_at:       e.ends_at,

@@ -1,11 +1,11 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { randomBytes } from 'crypto';
-import sanitizeHtml from 'sanitize-html';
 import { db, redis } from '../config/database';
 import { getClientIp, estPubliquementRoutable } from '../utils/clientIp'
 import { isReservedSlug } from '../utils/reservedSlugs'
 import { estTrompeur } from '../utils/nomsTrompeurs'
 import { resolveSsrfSafe } from '../utils/ssrfGuard'
+import { htmlVersTexte } from '../utils/texteBrut'
 
 // Strict rate-limit for public search endpoint (30 req/min per IP)
 async function searchRateLimit(request: FastifyRequest, reply: FastifyReply): Promise<void> {
@@ -576,8 +576,12 @@ export default async function directoryRoutes(app: FastifyInstance) {
       let indexed = 0;
       for (const t of threads) {
         if (!t.thread_id || !t.title) continue;
-        const excerpt  = String(t.excerpt  ?? '').slice(0, 300);
-        const tags     = Array.isArray(t.tags) ? t.tags.map(String) : [];
+        // Du TEXTE (htmlVersTexte), comme /gossip/receive : avant, le titre et
+        // l'extrait étaient rangés tels quels, HTML compris.
+        const title    = htmlVersTexte(t.title, 200);
+        if (!title) continue; // un titre fait uniquement de HTML
+        const excerpt  = htmlVersTexte(t.excerpt, 300);
+        const tags     = Array.isArray(t.tags) ? t.tags.slice(0, 20).map((tag: unknown) => htmlVersTexte(String(tag), 50)) : [];
         const replies  = parseInt(t.reply_count ?? '0', 10) || 0;
 
         await db.query(
@@ -600,7 +604,7 @@ export default async function directoryRoutes(app: FastifyInstance) {
              updated_at    = NOW(),
              search_vector = EXCLUDED.search_vector`,
           [instanceSlug, instanceUrl, t.thread_id, t.thread_slug ?? null,
-           t.category_id ?? null, t.category_slug ?? null, t.title, excerpt, tags, replies]
+           t.category_id ?? null, t.category_slug ?? null, title, excerpt, tags, replies]
         );
         indexed++;
       }
@@ -652,11 +656,12 @@ export default async function directoryRoutes(app: FastifyInstance) {
         // Validate UUID format — PostgreSQL would throw otherwise, causing unhandled errors
         if (!UUID_RE.test(String(t.thread_id))) continue;
         if (t.category_id && !UUID_RE.test(String(t.category_id))) continue;
-        // Sanitize : texte brut uniquement (strip HTML)
-        const title   = sanitizeHtml(String(t.title), { allowedTags: [], allowedAttributes: {} }).slice(0, 200);
-        const excerpt = sanitizeHtml(String(t.excerpt ?? ''), { allowedTags: [], allowedAttributes: {} }).slice(0, 300);
+        // Texte brut uniquement : sans HTML, et sans « &amp; » à la place de « & ».
+        const title   = htmlVersTexte(String(t.title), 200);
+        if (!title) continue; // un titre fait uniquement de HTML
+        const excerpt = htmlVersTexte(t.excerpt, 300);
         const tags    = Array.isArray(t.tags)
-          ? t.tags.slice(0, 20).map((tag: unknown) => String(tag).slice(0, 50))
+          ? t.tags.slice(0, 20).map((tag: unknown) => htmlVersTexte(String(tag), 50))
           : [];
         const replies = parseInt(t.reply_count ?? '0', 10) || 0;
 
@@ -689,9 +694,10 @@ export default async function directoryRoutes(app: FastifyInstance) {
       for (const e of events) {
         if (!e.event_id || !e.title || !e.starts_at) continue;
         if (!UUID_RE.test(String(e.event_id))) continue;
-        const title   = sanitizeHtml(String(e.title), { allowedTags: [], allowedAttributes: {} }).slice(0, 200);
-        const excerpt = sanitizeHtml(String(e.description ?? ''), { allowedTags: [], allowedAttributes: {} }).slice(0, 300);
-        const tags    = Array.isArray(e.tags) ? e.tags.map((tag: unknown) => sanitizeHtml(String(tag), { allowedTags: [], allowedAttributes: {} }).slice(0, 50)) : [];
+        const title   = htmlVersTexte(String(e.title), 200);
+        if (!title) continue; // un titre fait uniquement de HTML
+        const excerpt = htmlVersTexte(e.description, 300);
+        const tags    = Array.isArray(e.tags) ? e.tags.slice(0, 20).map((tag: unknown) => htmlVersTexte(String(tag), 50)) : [];
 
         await db.query(
           `INSERT INTO network_index
