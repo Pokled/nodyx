@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { db }        from '../config/database'
-import { adminOnly } from '../middleware/adminOnly'
+import { adminOnly, ownerOnly } from '../middleware/adminOnly'
 import { rateLimit } from '../middleware/rateLimit'
 import path          from 'path'
 import fs            from 'fs/promises'
@@ -23,6 +23,10 @@ interface WidgetManifest {
   schema?:     unknown[]
   description?: string
 }
+
+// Nom d'un widget tel qu'il sert de dossier : jamais « .. », jamais de « / »
+// (Fastify décode %2F dans un paramètre d'URL).
+export const WIDGET_ID = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/
 
 function slugify(str: string): string {
   return str.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
@@ -52,7 +56,7 @@ export async function widgetStoreRoutes(app: FastifyInstance) {
   })
 
   // ── POST /api/v1/admin/widget-store/install — upload + install .zip ───────
-  app.post('/admin/widget-store/install', { preHandler: [rateLimit, adminOnly] }, async (request, reply) => {
+  app.post('/admin/widget-store/install', { preHandler: [rateLimit, ownerOnly] }, async (request, reply) => {
     const data = await request.file()
     if (!data) return reply.code(400).send({ error: 'Aucun fichier reçu' })
 
@@ -98,6 +102,10 @@ export async function widgetStoreRoutes(app: FastifyInstance) {
       }
 
       const widgetId = slugify(manifest.id)
+      if (!WIDGET_ID.test(widgetId)) {
+        await fs.unlink(tmpPath)
+        return reply.code(400).send({ error: 'manifest.json : id invalide', code: 'INVALID_WIDGET_ID' })
+      }
       const destDir  = path.join(WIDGETS_DIR, widgetId)
 
       // Supprimer ancienne version si elle existe
@@ -137,6 +145,7 @@ export async function widgetStoreRoutes(app: FastifyInstance) {
   app.patch('/admin/widget-store/:id', { preHandler: [rateLimit, adminOnly] }, async (request, reply) => {
     const { id }      = request.params as { id: string }
     const { enabled } = request.body   as { enabled: boolean }
+    if (!WIDGET_ID.test(id ?? '')) return reply.code(400).send({ error: 'Invalid widget id', code: 'INVALID_WIDGET_ID' })
     await db.query(
       `UPDATE installed_widgets SET enabled = $1, updated_at = now() WHERE id = $2`,
       [enabled, id]
@@ -147,6 +156,7 @@ export async function widgetStoreRoutes(app: FastifyInstance) {
   // ── DELETE /api/v1/admin/widget-store/:id — désinstaller ─────────────────
   app.delete('/admin/widget-store/:id', { preHandler: [rateLimit, adminOnly] }, async (request, reply) => {
     const { id } = request.params as { id: string }
+    if (!WIDGET_ID.test(id ?? '')) return reply.code(400).send({ error: 'Invalid widget id', code: 'INVALID_WIDGET_ID' })
     await db.query(`DELETE FROM installed_widgets WHERE id = $1`, [id])
     const destDir = path.join(WIDGETS_DIR, id)
     if (existsSync(destDir)) await fs.rm(destDir, { recursive: true })
@@ -157,6 +167,7 @@ export async function widgetStoreRoutes(app: FastifyInstance) {
   // Public — le navigateur charge le JS du widget
   app.get('/widget-assets/:id/:file', { preHandler: [rateLimit] }, async (request, reply) => {
     const { id, file } = request.params as { id: string; file: string }
+    if (!WIDGET_ID.test(id ?? '')) return reply.code(404).send({ error: 'Asset not found' })
 
     // Sécurité : pas de path traversal
     const safeName = path.basename(file)

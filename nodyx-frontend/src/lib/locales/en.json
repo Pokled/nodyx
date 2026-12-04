@@ -2557,6 +2557,7 @@
   "widg.stats": "{{native}} native · {{installed}} installed · {{roadmap}} on roadmap",
   "widg.open_builder": "Open the builder",
   "widg.install_title": "Install a widget",
+  "widg.owner_only": "Only the community owner can install a widget: its code runs for every visitor.",
   "widg.drop_here": "Drop your .zip here",
   "widg.or_click": "or click to select",
   "widg.files_note": "Only .js .css .png .svg files extracted",

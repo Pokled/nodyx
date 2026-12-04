@@ -3744,6 +3744,7 @@
   "widg.stats": "{{native}} natifs · {{installed}} installés · {{roadmap}} en roadmap",
   "widg.open_builder": "Ouvrir le builder",
   "widg.install_title": "Installer un widget",
+  "widg.owner_only": "Seule la personne propriétaire de la communauté peut installer un widget : son code tourne chez tous les visiteurs.",
   "widg.drop_here": "Glisse ton .zip ici",
   "widg.or_click": "ou clique pour sélectionner",
   "widg.files_note": "Fichiers .js .css .png .svg uniquement extraits",
