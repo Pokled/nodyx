@@ -17,6 +17,21 @@ export const db = new Pool({
   ...(process.env.DB_SSL === 'true' ? { ssl: { rejectUnauthorized: true } } : {}),
 })
 
+// Quand PostgreSQL redémarre, chaque connexion perdue émet une erreur. Sans écoute, Node
+// s'arrête : le 03/12 une mise à jour d'Ubuntu a ainsi fait tomber tous les cœurs.
+// Le pool jette les connexions perdues et en rouvre. Une connexion PRÊTÉE (db.connect(),
+// transaction) n'est plus écoutée par le pool : on écoute donc chaque connexion, pour tous
+// les appelants. Une requête en cours échoue toujours chez son appelant, sans être rejouée.
+let dernierMot = -Infinity
+export function connexionPerdue(err: Error & { code?: string }): void {
+  const maintenant = performance.now()
+  if (maintenant - dernierMot < 5000) return // une ligne par coupure, pas une par connexion
+  dernierMot = maintenant
+  console.error(`[db] connexion à PostgreSQL perdue (${err.code ?? err.message})`)
+}
+db.on('connect', (client) => { client.on('error', connexionPerdue) })
+db.on('error', connexionPerdue)
+
 export const redis = new Redis({
   host: process.env.REDIS_HOST || 'localhost',
   port: Number(process.env.REDIS_PORT) || 6379,
