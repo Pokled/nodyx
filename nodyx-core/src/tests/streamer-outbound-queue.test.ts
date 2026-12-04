@@ -280,3 +280,93 @@ describe('worker tick — comportement par cas', () => {
     expect(redisZaddMock).toHaveBeenCalledTimes(1)
   })
 })
+
+// Redis qui tombe pendant qu'un message attend son nouvel essai : la tâche
+// d'arrière-plan ne doit JAMAIS laisser échapper l'erreur (une promesse rejetée
+// sans personne pour l'attraper arrête Node, donc tout le cœur).
+describe('worker tick — Redis indisponible au moment de remettre en file', () => {
+  function makeMsg(over: Partial<QueuedMessage> = {}): QueuedMessage {
+    const now = Date.now()
+    return { id: 'mid', text: 't', enqueuedAt: now, expiresAt: now + 60_000, attempts: 0, ...over }
+  }
+
+  it('Twitch limite (429) + Redis tombé → le tick se termine, message abandonné et noté', async () => {
+    const { _testInternals } = await import('../services/streamer/chatOutboundQueue')
+    redisZrangebyscoreMock.mockResolvedValueOnce([JSON.stringify(makeMsg())])
+    redisZaddMock.mockRejectedValue(new Error('Connection is closed.'))
+    const dispatch = vi.fn().mockResolvedValue({ ok: false, rateLimited: true })
+
+    await expect(_testInternals.tick(dispatch)).resolves.toBeUndefined()
+    expect(dispatch).toHaveBeenCalledTimes(1)          // pas de second envoi
+    expect(redisZaddMock).toHaveBeenCalledTimes(1)     // une seule tentative de remise en file
+    expect(auditMock).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'chat_relay_dropped', metadata: expect.objectContaining({ reason: 'requeue_failed' }),
+    }))
+  })
+
+  it('envoi en erreur + Redis tombé → le tick se termine, message abandonné et noté', async () => {
+    const { _testInternals } = await import('../services/streamer/chatOutboundQueue')
+    redisZrangebyscoreMock.mockResolvedValueOnce([JSON.stringify(makeMsg())])
+    redisZaddMock.mockRejectedValue(new Error('Connection is closed.'))
+    const dispatch = vi.fn().mockRejectedValue(new Error('network'))
+
+    await expect(_testInternals.tick(dispatch)).resolves.toBeUndefined()
+    expect(auditMock).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'chat_relay_dropped', metadata: expect.objectContaining({ reason: 'requeue_failed' }),
+    }))
+  })
+
+  it('un message qui échoue n\'empêche pas les suivants du même lot', async () => {
+    const { _testInternals } = await import('../services/streamer/chatOutboundQueue')
+    const a = makeMsg({ id: 'a', text: 'a' }), b = makeMsg({ id: 'b', text: 'b' })
+    redisZrangebyscoreMock.mockResolvedValueOnce([JSON.stringify(a), JSON.stringify(b)])
+    redisZaddMock.mockRejectedValue(new Error('Connection is closed.'))
+    const dispatch = vi.fn()
+      .mockResolvedValueOnce({ ok: false, rateLimited: true })
+      .mockResolvedValueOnce({ ok: true })
+
+    await _testInternals.tick(dispatch)
+    expect(dispatch).toHaveBeenNthCalledWith(2, 'b')
+    expect(auditMock).toHaveBeenCalledWith(expect.objectContaining({ action: 'chat_relay_sent' }))
+  })
+
+  it('tout en panne (Redis et journal) → le tick se termine et traite quand même le message suivant', async () => {
+    const { _testInternals } = await import('../services/streamer/chatOutboundQueue')
+    const a = makeMsg({ id: 'a', text: 'a' }), b = makeMsg({ id: 'b', text: 'b' })
+    redisZrangebyscoreMock.mockResolvedValueOnce([JSON.stringify(a), JSON.stringify(b)])
+    redisZaddMock.mockRejectedValue(new Error('Connection is closed.'))
+    auditMock.mockRejectedValue(new Error('base coupée'))
+    const dispatch = vi.fn()
+      .mockResolvedValueOnce({ ok: false, rateLimited: true })
+      .mockResolvedValueOnce({ ok: true })
+
+    await expect(_testInternals.tick(dispatch)).resolves.toBeUndefined()
+    expect(dispatch).toHaveBeenNthCalledWith(2, 'b')
+  })
+
+  it('filet du minuteur : même une erreur imprévue dans le tick ne s\'échappe pas', async () => {
+    const { startOutboundWorker, stopOutboundWorker } = await import('../services/streamer/chatOutboundQueue')
+    const echappees: unknown[] = []
+    const capter = (e: unknown) => { echappees.push(e) }
+    process.on('unhandledRejection', capter)
+    vi.useFakeTimers()
+    try {
+      redisZrangebyscoreMock.mockResolvedValue([JSON.stringify(makeMsg())])
+      // Tout est en panne : Redis (remise en file) ET l'écriture du journal (abandon).
+      redisZaddMock.mockRejectedValue(new Error('Connection is closed.'))
+      auditMock.mockRejectedValue(new Error('imprévu'))
+      const dispatch = vi.fn().mockResolvedValue({ ok: false, rateLimited: true })
+      startOutboundWorker(dispatch)
+      await vi.advanceTimersByTimeAsync(2100)
+      stopOutboundWorker()
+      vi.useRealTimers()
+      await new Promise(r => setTimeout(r, 20))
+      expect(dispatch).toHaveBeenCalled()
+      expect(echappees).toEqual([])
+    } finally {
+      stopOutboundWorker()
+      vi.useRealTimers()
+      process.off('unhandledRejection', capter)
+    }
+  })
+})

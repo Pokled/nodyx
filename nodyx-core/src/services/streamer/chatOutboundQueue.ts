@@ -119,7 +119,11 @@ let _workerHandle: NodeJS.Timeout | null = null
 
 export function startOutboundWorker(dispatch: Dispatcher): NodeJS.Timeout {
   if (_workerHandle) return _workerHandle
-  _workerHandle = setInterval(() => { void tick(dispatch) }, WORKER_TICK_MS)
+  // Filet : tick n'est pas censé rejeter, mais une promesse rejetée sans
+  // personne pour l'attraper arrête Node, donc tout le cœur.
+  _workerHandle = setInterval(() => {
+    tick(dispatch).catch(err => console.error('[chatOutboundQueue] tick failed', err))
+  }, WORKER_TICK_MS)
   return _workerHandle
 }
 
@@ -130,6 +134,40 @@ export function stopOutboundWorker(): void {
   }
 }
 
+// Remet en file pour un nouvel essai. Si Redis est tombé, le message est
+// abandonné (et noté) : l'erreur ne doit jamais sortir du tick.
+async function requeueOrDrop(msg: QueuedMessage): Promise<void> {
+  try {
+    await rescheduleOutbound(msg)
+  } catch (err) {
+    console.error('[chatOutboundQueue] reschedule failed, dropping message', err)
+    await dropOutbound(msg, 'requeue_failed')
+  }
+}
+
+async function handleOne(msg: QueuedMessage, dispatch: Dispatcher): Promise<void> {
+  // Expiré pendant qu'on dormait ?
+  if (Date.now() > msg.expiresAt) return dropOutbound(msg, 'expired_in_queue')
+  if (msg.attempts >= MAX_ATTEMPTS) return dropOutbound(msg, 'max_attempts')
+
+  let r: Awaited<ReturnType<Dispatcher>>
+  try {
+    r = await dispatch(msg.text)
+  } catch (err) {
+    console.error('[chatOutboundQueue] dispatch throw, rescheduling', err)
+    return requeueOrDrop(msg)
+  }
+  if (r.ok) {
+    return audit({
+      action:   'chat_relay_sent',
+      status:   'success',
+      metadata: { fromQueue: true, attempts: msg.attempts + 1, textLength: msg.text.length },
+    })
+  }
+  if (r.rateLimited) return requeueOrDrop(msg)
+  return dropOutbound(msg, r.reason)
+}
+
 async function tick(dispatch: Dispatcher): Promise<void> {
   let due: QueuedMessage[]
   try { due = await popDueMessages() } catch (err) {
@@ -137,33 +175,9 @@ async function tick(dispatch: Dispatcher): Promise<void> {
     return
   }
   for (const msg of due) {
-    // Expiré pendant qu'on dormait ?
-    if (Date.now() > msg.expiresAt) {
-      await dropOutbound(msg, 'expired_in_queue')
-      continue
-    }
-    if (msg.attempts >= MAX_ATTEMPTS) {
-      await dropOutbound(msg, 'max_attempts')
-      continue
-    }
-    try {
-      const r = await dispatch(msg.text)
-      if (r.ok) {
-        await audit({
-          action:   'chat_relay_sent',
-          status:   'success',
-          metadata: { fromQueue: true, attempts: msg.attempts + 1, textLength: msg.text.length },
-        })
-        continue
-      }
-      if (r.rateLimited) {
-        await rescheduleOutbound(msg)
-        continue
-      }
-      await dropOutbound(msg, r.reason)
-    } catch (err) {
-      console.error('[chatOutboundQueue] dispatch throw, rescheduling', err)
-      await rescheduleOutbound(msg)
+    // Un message qui échoue n'empêche pas les suivants du lot.
+    try { await handleOne(msg, dispatch) } catch (err) {
+      console.error('[chatOutboundQueue] message handling failed', err)
     }
   }
 }
