@@ -36,9 +36,6 @@
 	const limit       = $derived(Math.min(10, Math.max(1, Math.floor(Number(config.limit ?? 5)) || 5)))
 	const style       = $derived((config.style       as string)  ?? 'list')
 	const categoryId  = $derived((config.category_id as string)  ?? '')
-	// Une ancienne page a pu garder l'identifiant (UUID) au lieu de l'adresse : le cœur filtre les
-	// deux, mais /forum/<uuid>/new n'existe pas. Le lien « écrire le premier sujet » exige l'adresse.
-	const categorySlug = $derived(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(categoryId) ? '' : categoryId)
 	const showAvatar  = $derived((config.show_avatar  as boolean) ?? true)
 	const showCat     = $derived((config.show_category as boolean) ?? true)
 	const showDate    = $derived((config.show_date    as boolean) ?? true)
@@ -93,15 +90,17 @@
 		</div>
 
 	{:else if threads.length === 0}
-		{#if categoryId}
-			<!-- R11 : une catégorie vide invite à écrire le premier sujet -->
-			<div class="rt-empty">
+		<!-- R11 : un bloc vide invite à écrire le premier sujet, jamais une ligne sèche.
+		     La page « nouveau sujet » accepte le nom de la catégorie comme son identifiant. -->
+		<div class="rt-empty">
+			{#if categoryId}
 				<p>{tFn('hpw.threads.empty_category')}</p>
-				{#if categorySlug}<a class="rt-first" href="/forum/{encodeURIComponent(categorySlug)}/new">{tFn('hpw.threads.write_first')}</a>{/if}
-			</div>
-		{:else}
-			<div class="rt-empty">{tFn('widgets.no_recent_threads')}</div>
-		{/if}
+				<a class="rt-first" href="/forum/{encodeURIComponent(categoryId)}/new">{tFn('hpw.threads.write_first')}</a>
+			{:else}
+				<p>{tFn('hpw.threads.empty_forum')}</p>
+				<a class="rt-first" href="/forum">{tFn('hpw.threads.open_forum')}</a>
+			{/if}
+		</div>
 
 	{:else if style === 'cards'}
 		<div class="rt-cards">

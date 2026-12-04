@@ -7957,6 +7957,8 @@
   "hpw.threads.show_replies": "Show the reply count",
   "hpw.threads.empty_category": "No topic here yet. How about opening the first one?",
   "hpw.threads.write_first": "Write a topic",
+  "hpw.threads.empty_forum": "The forum is waiting for its first topic. Pick a space and start the conversation.",
+  "hpw.threads.open_forum": "Open the forum",
   "hpw.threads.anat_list_l": "Topics",
   "hpw.threads.anat_list": "The latest from the chosen category (or the whole forum), among those the visitor is allowed to see.",
   "hpw.threads.anat_click_l": "The click",
