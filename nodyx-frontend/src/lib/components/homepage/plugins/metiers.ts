@@ -1,6 +1,6 @@
 import type { WidgetPlugin } from './_types'
 import Metiers from '../widgets/Metiers.svelte'
-import { K, METIERS_SCHEMA, metiersAnatomy, metiersStarter } from './metiersSchema'
+import { K, METIERS_SCHEMA, metiersAnatomy, metiersStarter, metiersChecks } from './metiersSchema'
 
 const plugin: WidgetPlugin = {
 	id:        'metiers',
@@ -13,6 +13,7 @@ const plugin: WidgetPlugin = {
 	schema:    METIERS_SCHEMA,
 	anatomy:   metiersAnatomy,
 	starter:   metiersStarter,
+	checks:    metiersChecks,
 }
 
 export default plugin
