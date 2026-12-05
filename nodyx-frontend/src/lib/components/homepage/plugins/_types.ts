@@ -57,14 +57,22 @@ export interface AnatomyLine { labelKey: string; textKey: string; vars?: Record<
 
 /** Ce que l'éditeur sait de l'instance quand il vérifie un bloc avant publication. */
 export interface CheckContext {
+	/** Les catégories du forum, rangées par identifiant ET par nom d'adresse */
 	categories: Record<string, { name: string; threads: number }>
+	/** Le nombre de sujets de tout le forum */
+	threads:    number
 	events:     number
 }
 /** Un point de « Avant de publier » ; jamais bloquant (règle R11 / §3.4). */
 export interface WidgetCheck {
 	level:    'warning' | 'info'
+	/** La ligne en gras ; reçoit aussi {block}, le nom du bloc */
+	titleKey: string
+	/** La phrase d'explication en dessous */
 	textKey:  string
 	vars?:    Record<string, string>
+	/** Le bouton qui ouvre le bon réglage */
+	actionKey?: string
 	/** Le chemin du réglage à ouvrir pour corriger (ex. « items.2.img ») */
 	field?:   string
 }

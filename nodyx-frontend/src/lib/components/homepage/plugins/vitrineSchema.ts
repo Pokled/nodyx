@@ -1,4 +1,5 @@
-import type { AnatomyLine, FieldSchema } from './_types'
+import type { AnatomyLine, CheckContext, FieldSchema, WidgetCheck } from './_types'
+import { safeImg, safeHref } from '../widgets/vitrineUrls'
 
 // La vitrine de la maquette « Polygone dans l'application » (validée le 26/11/2026).
 // Libellés : des clés i18n (préfixe « hpw. »), traduites par l'éditeur ; jamais de texte en dur.
@@ -71,4 +72,23 @@ export function normalizeVitrine(config: Record<string, unknown>): Record<string
 /** Le contenu de départ : le titre, la phrase et le bouton d'exemple ; les affiches, l'admin les choisit. */
 export function vitrineStarter(t: (k: string) => string): Record<string, unknown> {
 	return { title: t(`${K}title_ph`), text: t(`${K}text_ph`), cta_text: t(`${K}cta_text_ph`), cta_url: '/auth/register', tiles: [], disp: 'grande' }
+}
+
+/**
+ * « Avant de publier » : ce que le visiteur ne verra pas. Une affiche sans image est cachée,
+ * un bouton sans adresse n'apparaît pas (widgets/Vitrine.svelte). Config déjà normalisée.
+ */
+export function vitrineChecks(config: Record<string, unknown>, _ctx: CheckContext): WidgetCheck[] {
+	const out: WidgetCheck[] = []
+	const tiles = Array.isArray(config.tiles) ? (config.tiles as Partial<VitrineTile>[]).slice(0, MAX_TILES) : []
+	tiles.forEach((t, i) => {
+		if (safeImg(t?.img)) return
+		const tile = s(t?.title).trim() || s(t?.kicker).trim() || String(i + 1)
+		out.push({ level: 'warning', titleKey: 'hpe.check.tile_img', textKey: 'hpe.check.tile_img_text', vars: { tile }, actionKey: 'hpe.check.tile_img_action', field: `tiles.${i}.img` })
+	})
+	for (const [text, url] of [['cta_text', 'cta_url'], ['cta2_text', 'cta2_url']]) {
+		const label = s(config[text]).trim()
+		if (label && !s(config[url]).trim()) out.push({ level: 'warning', titleKey: 'hpe.check.button_nolink', textKey: 'hpe.check.button_nolink_text', vars: { label }, actionKey: 'hpe.check.link_action', field: url })
+	}
+	return out
 }

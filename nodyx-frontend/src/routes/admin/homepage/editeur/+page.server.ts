@@ -34,8 +34,10 @@ export const load: PageServerLoad = async ({ fetch, parent }) => {
 	const tagsJson = tagsRes?.ok ? await tagsRes.json() : { tags: [] };
 	const eventsJson = eventsRes?.ok ? await eventsRes.json() : { events: [] };
 	const now = nowOf(nowRes?.ok ? await nowRes.json().catch(() => null) : null);
-	const categories = (catJson.categories ?? []).map((c: { slug: string; name: string; thread_count?: number; depth?: number }) => ({
-		slug: c.slug, name: c.name, thread_count: c.thread_count ?? 0, depth: c.depth ?? 0,
+	// L'identifiant sert à « Avant de publier » : une ancienne page a pu garder l'identifiant
+	// de la catégorie au lieu de son nom d'adresse.
+	const categories = (catJson.categories ?? []).map((c: { id: string; slug: string; name: string; thread_count?: number; depth?: number }) => ({
+		id: c.id, slug: c.slug, name: c.name, thread_count: c.thread_count ?? 0, depth: c.depth ?? 0,
 	}));
 
 	return {

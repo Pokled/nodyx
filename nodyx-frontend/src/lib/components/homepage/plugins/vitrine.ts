@@ -1,6 +1,6 @@
 import type { WidgetPlugin } from './_types'
 import Vitrine from '../widgets/Vitrine.svelte'
-import { K, VITRINE_SCHEMA, vitrineAnatomy, normalizeVitrine, vitrineStarter } from './vitrineSchema'
+import { K, VITRINE_SCHEMA, vitrineAnatomy, normalizeVitrine, vitrineStarter, vitrineChecks } from './vitrineSchema'
 
 const plugin: WidgetPlugin = {
 	id:        'vitrine',
@@ -14,6 +14,7 @@ const plugin: WidgetPlugin = {
 	anatomy:   vitrineAnatomy,
 	normalize: normalizeVitrine,
 	starter:   vitrineStarter,
+	checks:    vitrineChecks,
 }
 
 export default plugin
