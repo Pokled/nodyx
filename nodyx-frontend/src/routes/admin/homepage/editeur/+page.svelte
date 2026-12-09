@@ -4,7 +4,7 @@
 	// au centre la vraie page, à droite les réglages du bloc choisi. Tout s'applique en direct
 	// et part dans le brouillon (R1) ; rien n'est visible des visiteurs avant « Publier ».
 	import { page } from '$app/state'
-	import { onMount } from 'svelte'
+	import { onMount, tick } from 'svelte'
 	import { t } from '$lib/i18n'
 	import GridRenderer from '$lib/components/homepage/GridRenderer.svelte'
 	import { PLUGIN_REGISTRY } from '$lib/components/homepage/plugins'
@@ -22,7 +22,8 @@
 	import { onlineMembersStore, presenceReadyStore } from '$lib/socket'
 	import { liveOnlineCount, withOnlineCount } from '$lib/presence'
 	import FieldInput from '$lib/components/homepage/editor/FieldInput.svelte'
-	import { ArrowUp, ArrowDown, Copy, Eye, EyeOff, Trash2, Undo2, Redo2, ChevronLeft, ChevronRight, Monitor, Tablet, Smartphone, Plus, Search, GripVertical } from 'lucide-svelte'
+	import { publishChecks, checkCategories, fieldTarget, type PublishPoint } from '$lib/homepage/publishChecks'
+	import { ArrowUp, ArrowDown, Copy, Eye, EyeOff, Trash2, Undo2, Redo2, ChevronLeft, ChevronRight, Monitor, Tablet, Smartphone, Plus, Search, GripVertical, Check, TriangleAlert, Info } from 'lucide-svelte'
 
 	let { data } = $props()
 	const tFn = $derived($t)
@@ -95,10 +96,10 @@
 	function duplicate(id: string) { commit(duplicateBlock(blocks, id)) }
 	function setWidth(id: string, w: WidthWord) { commit(setSpan(blocks, id, WIDTHS[w])) }
 
-	let toast = $state<{ text: string; undo: boolean } | null>(null)
+	let toast = $state<{ text: string; undo: boolean; href?: string } | null>(null)
 	let toastTimer: ReturnType<typeof setTimeout> | undefined
-	function showToast(text: string, withUndo = false) {
-		toast = { text, undo: withUndo }
+	function showToast(text: string, withUndo = false, href?: string) {
+		toast = { text, undo: withUndo, href }
 		clearTimeout(toastTimer)
 		toastTimer = setTimeout(() => (toast = null), 6000)
 	}
@@ -155,18 +156,46 @@
 			const res = await fetch('/api/v1/admin/homepage/grid/publish', { method: 'POST', headers: { Authorization: `Bearer ${token()}` } })
 			if (!res.ok) throw new Error()
 			published = snapshot
-			showToast(tFn('hpe.toast_published'))
+			showToast(tFn('hpe.toast_published'), false, '/')
 		} catch {
 			showToast(tFn('hpe.toast_publish_error'))
 		} finally {
 			publishing = false
 		}
 	}
+	// ── Avant de publier (§3.4) : la liste des points à regarder, jamais bloquante ──
+	let checkDialog = $state<HTMLDialogElement | null>(null)
+	let points = $state.raw<PublishPoint[]>([])
+	const warnings = $derived(points.filter(p => p.kind === 'warning').length)
+	function openChecks() {
+		const ctx = {
+			categories: checkCategories(data.categories),
+			threads: Number(data.instance.thread_count) || 0,
+			events: Array.isArray(data.instance.events) ? data.instance.events.length : 0,
+		}
+		points = publishChecks(blocks, ctx, w => PLUGIN_REGISTRY[w] ?? null, b => blockTitle(b) || pluginName(b.widget))
+		checkDialog?.showModal()
+	}
+	function confirmPublish() { checkDialog?.close(); publish() }
+	/** Le bouton d'un point : fermer, choisir le bloc, ouvrir le bon réglage. */
+	async function goTo(p: PublishPoint) {
+		checkDialog?.close()
+		if (!p.blockId) return
+		preview = false; tab = 'structure'; addTarget = null
+		selectedId = p.blockId
+		const ft = fieldTarget(p.field)
+		focusItem = ft && ft.index !== null ? { key: ft.key, index: ft.index, n: ++focusN } : null
+		await tick()
+		document.querySelector(`.ed-page [data-block="${CSS.escape(p.blockId)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+		if (ft && ft.index === null) document.getElementById(`f-${p.blockId}-${ft.key}`)?.focus()
+	}
+
 	// Ne pas perdre un geste en quittant pendant l'enregistrement
 	function beforeUnload(e: BeforeUnloadEvent) { if (saveState === 'saving' || saveState === 'error') e.preventDefault() }
 
 	// ── Clavier (raccourcis rappelés dans le panneau) ─────────────────────────
 	function onKey(e: KeyboardEvent) {
+		if (checkDialog?.open) return // la fenêtre gère Échap elle-même
 		const el = e.target as HTMLElement
 		const typing = el?.closest('input, textarea, select, [contenteditable="true"]')
 		const mod = e.ctrlKey || e.metaKey
@@ -314,7 +343,7 @@
 			<button type="button" class="ed-icon" onclick={undo} disabled={!hist.past.length} title={tFn('hpe.undo')} aria-label={tFn('hpe.undo')}><Undo2 size={17} /></button>
 			<button type="button" class="ed-icon" onclick={redo} disabled={!hist.future.length} title={tFn('hpe.redo')} aria-label={tFn('hpe.redo')}><Redo2 size={17} /></button>
 			<button type="button" class="ed-btn" class:on={preview} aria-pressed={preview} onclick={() => { preview = !preview; if (preview) selectedId = null }}>{preview ? tFn('hpe.preview_back') : tFn('hpe.preview')}</button>
-			<button type="button" class="ed-btn ed-btn--main" onclick={publish} disabled={publishing || status === 'published'}>
+			<button type="button" class="ed-btn ed-btn--main" onclick={openChecks} disabled={publishing || status === 'published'}>
 				{publishing ? tFn('hpe.publishing') : tFn('hpe.publish')}
 			</button>
 		</div>
@@ -519,8 +548,34 @@
 		<div class="ed-toast" role="status">
 			<span>{toast.text}</span>
 			{#if toast.undo}<button type="button" onclick={() => { undo(); toast = null }}>{tFn('hpe.undo')}</button>{/if}
+			{#if toast.href}<a href={toast.href} target="_blank" rel="noopener">{tFn('hpe.toast_see_page')}</a>{/if}
 		</div>
 	{/if}
+
+	<dialog class="ed-dlg" bind:this={checkDialog} aria-labelledby="ed-dlg-t" onclick={e => { if (e.target === checkDialog) checkDialog?.close() }}>
+		<div class="ed-dlg-in">
+			<header class="ed-dlg-head">
+				<h2 id="ed-dlg-t">{tFn('hpe.check.title')}</h2>
+				<p>{warnings ? tFn(warnings > 1 ? 'hpe.check.summary_n' : 'hpe.check.summary_1', { n: String(warnings) }) : tFn('hpe.check.summary_ok')}</p>
+			</header>
+			<ul class="ed-checks">
+				{#each points as p, i (i)}
+					<li class="ed-check ed-check--{p.kind}">
+						<span class="ed-check-pic" aria-hidden="true">{#if p.kind === 'ok'}<Check size={13} />{:else if p.kind === 'warning'}<TriangleAlert size={13} />{:else}<Info size={13} />{/if}</span>
+						<span>
+							<b>{tFn(p.titleKey, p.vars)}</b>
+							<span class="ed-check-text">{tFn(p.textKey, p.vars)}</span>
+							{#if p.actionKey && p.blockId}<button type="button" class="ed-btn ed-btn--small" onclick={() => goTo(p)}>{tFn(p.actionKey)}</button>{/if}
+						</span>
+					</li>
+				{/each}
+			</ul>
+			<footer class="ed-dlg-foot">
+				<button type="button" class="ed-btn" onclick={() => checkDialog?.close()}>{tFn('hpe.check.back')}</button>
+				<button type="button" class="ed-btn ed-btn--main" onclick={confirmPublish}>{warnings ? tFn('hpe.check.publish_anyway') : tFn('hpe.check.publish')}</button>
+			</footer>
+		</div>
+	</dialog>
 </div>
 
 <style>
@@ -681,6 +736,26 @@
 	.ed-save strong { color: var(--nx-ok); }
 	.ed-save--error { color: var(--nx-bad); }
 
+	/* ── Avant de publier ── */
+	/* margin: auto centre la fenêtre (la remise à zéro de Tailwind met margin: 0) */
+	.ed-dlg { margin: auto; width: min(620px, calc(100% - 32px)); max-height: calc(100vh - 32px); padding: 0; border: 0; border-radius: var(--nx-r-panneau, 10px); background: var(--nx-surface); color: var(--nx-text); box-shadow: 0 18px 48px rgb(0 0 0 / .28); }
+	.ed-dlg::backdrop { background: rgb(0 0 0 / .45); }
+	.ed-dlg-in { display: flex; flex-direction: column; }
+	.ed-dlg-head { padding: 18px 22px 6px; }
+	.ed-dlg-head h2 { margin: 0; font-size: 19px; }
+	.ed-dlg-head p { margin: 4px 0 0; color: var(--nx-text-muted); }
+	.ed-checks { list-style: none; margin: 0; padding: 8px 22px; display: grid; }
+	.ed-check { display: flex; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--nx-border-soft, var(--nx-border)); }
+	.ed-check:last-child { border-bottom: 0; }
+	.ed-check-pic { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+	.ed-check--ok .ed-check-pic { background: color-mix(in srgb, var(--nx-ok) 16%, transparent); color: var(--nx-ok); }
+	.ed-check--warning .ed-check-pic { background: color-mix(in srgb, var(--nx-warn) 16%, transparent); color: var(--nx-warn); }
+	.ed-check--info .ed-check-pic { background: var(--nx-border-soft, var(--nx-bg)); color: var(--nx-text-muted); }
+	.ed-check b { font-weight: 600; }
+	.ed-check-text { display: block; margin-top: 2px; color: var(--nx-text-muted); font-size: 13px; }
+	.ed-btn--small { min-height: 28px; margin-top: 6px; padding: 0 10px; font-size: 13px; font-weight: 500; }
+	.ed-dlg-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 22px 18px; }
+	.ed-toast a { color: inherit; font-weight: 600; }
 	.ed-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 70; display: flex; align-items: center; gap: 14px; padding: 10px 14px; background: var(--nx-text); color: var(--nx-bg); border-radius: var(--nx-r-controle, 6px); box-shadow: 0 8px 24px rgb(0 0 0 / .2); }
 	.ed-toast button { font-weight: 700; text-decoration: underline; color: inherit; }
 

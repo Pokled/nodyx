@@ -1,5 +1,6 @@
 import type { WidgetPlugin } from './_types'
 import RecentThreads from '../widgets/RecentThreads.svelte'
+import { recentThreadsChecks } from './recentThreadsChecks'
 
 // Sujets récents (lot L7, maquette « Sujets récents ») : les derniers sujets du forum, ou d'une
 // seule catégorie, filtrés par le cœur (?category=). Libellés : clés i18n (« hpw. »). Les clés
@@ -38,4 +39,5 @@ export default {
 		{ labelKey: `${K}anat_empty_l`, textKey: `${K}anat_empty` },
 	],
 	starter: t => ({ heading: t(`${K}heading_ph`), category_id: '', limit: 5, style: 'list' }),
+	checks: recentThreadsChecks,
 } satisfies WidgetPlugin

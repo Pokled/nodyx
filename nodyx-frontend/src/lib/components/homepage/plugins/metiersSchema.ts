@@ -1,4 +1,5 @@
-import type { AnatomyLine, FieldSchema } from './_types'
+import type { AnatomyLine, CheckContext, FieldSchema, WidgetCheck } from './_types'
+import { safeImg } from '../widgets/vitrineUrls'
 
 // « Tu fais quoi, toi ? » (lot L5, maquette builder-maquette) : des onglets par métier. Chaque
 // onglet a une phrase, une photo de la médiathèque et ses espaces sur le forum (des catégories,
@@ -46,4 +47,21 @@ export function metiersStarter(t: (k: string) => string): Record<string, unknown
 		title: t(`${K}title_ph`),
 		items: [1, 2, 3].map(n => ({ name: t(`${K}ex${n}_name`), text: t(`${K}ex${n}_text`), img: '', categories: [] })),
 	}
+}
+
+/**
+ * « Avant de publier » : un onglet sans photo s'affiche sans image, un onglet sans espace
+ * ne mène nulle part. Les indices suivent la liste enregistrée (pour ouvrir le bon onglet).
+ */
+export function metiersChecks(config: Record<string, unknown>, _ctx: CheckContext): WidgetCheck[] {
+	const out: WidgetCheck[] = []
+	const items = Array.isArray(config.items) ? config.items.slice(0, MAX_METIERS) : []
+	items.forEach((x, i) => {
+		const m = x && typeof x === 'object' ? (x as Record<string, unknown>) : {}
+		const tab = typeof m.name === 'string' ? m.name.trim() : ''
+		if (!tab) return // un onglet sans nom ne s'affiche pas (metiersOf)
+		if (!safeImg(m.img)) out.push({ level: 'warning', titleKey: 'hpe.check.tab_img', textKey: 'hpe.check.tab_img_text', vars: { tab }, actionKey: 'hpe.check.tab_img_action', field: `items.${i}.img` })
+		if (!(Array.isArray(m.categories) && m.categories.some(c => typeof c === 'string' && c))) out.push({ level: 'warning', titleKey: 'hpe.check.tab_spaces', textKey: 'hpe.check.tab_spaces_text', vars: { tab }, actionKey: 'hpe.check.tab_spaces_action', field: `items.${i}.categories` })
+	})
+	return out
 }
