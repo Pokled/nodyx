@@ -252,7 +252,6 @@ deploy_instance() {
 
 deploy_instance sleemstudio
 deploy_instance demo
-deploy_instance vieuxlooters
 deploy_instance polygone
 
 # ── 7. Vérification : on ne déclare le succès qu'après l'avoir constaté ──────
@@ -262,7 +261,6 @@ check_url "nodyx.org"             "https://nodyx.org/"
 check_url "nodyx.org/translate"   "https://nodyx.org/translate"
 check_url "sleemstudio.nodyx.org" "https://sleemstudio.nodyx.org/"
 check_url "demo.nodyx.org"        "https://demo.nodyx.org/"
-check_url "vieuxlooters.nodyx.org" "https://vieuxlooters.nodyx.org/"
 check_url "polygone.nodyx.org"    "https://polygone.nodyx.org/"
 check_url "nodyx.dev"             "https://nodyx.dev/"
 check_url "start.nodyx.org"       "https://start.nodyx.org/"

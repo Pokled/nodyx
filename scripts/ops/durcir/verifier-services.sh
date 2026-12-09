@@ -22,7 +22,6 @@ SITES=(
   "nodyx.org|/api/v1/instance/info"
   "demo.nodyx.org|/api/v1/instance/info"
   "sleemstudio.nodyx.org|/api/v1/instance/info"
-  "vieuxlooters.nodyx.org|/api/v1/instance/info"
 )
 
 sonder() {

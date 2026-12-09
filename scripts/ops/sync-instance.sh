@@ -3,7 +3,7 @@
 #
 #   sudo bash scripts/ops/sync-instance.sh /opt/<instance> [dossier-overlay]
 #
-# Amène le clone git d'une instance (/opt/demo, /opt/vieuxlooters...) sur
+# Amène le clone git d'une instance (/opt/demo, /opt/polygone...) sur
 # origin/main SANS perdre ce qui lui est propre, puis rend la main. Ne build
 # rien, ne redémarre rien : c'est le travail de deploy-all.sh, qui appelle ce
 # script avant de construire.

@@ -21,8 +21,8 @@
 # `set`, via un DELETE cible sur le chemin JSON exact. Caddy, prive de cette
 # cle, laisse alors passer telle quelle la valeur du backend.
 #
-# Portee volontairement limitee aux QUATRE hotes SvelteKit prouves emettre leur
-# propre CSP a nonce : nodyx.org, demo, sleemstudio, vieuxlooters. olympus,
+# Portee volontairement limitee aux TROIS hotes SvelteKit prouves emettre leur
+# propre CSP a nonce : nodyx.org, demo, sleemstudio. olympus,
 # signet, library et extensions gardent le CSP statique de Caddy, qui reste
 # aujourd'hui leur SEULE protection : leur backend ne pose rien du tout
 # (verifie sur nodyx-hub:7777, aucun en-tete Content-Security-Policy en
@@ -33,7 +33,7 @@ API="${CADDY_API:-http://localhost:2019}"
 SAUVE="${CADDY_SAUVE:-/var/backups/nodyx/caddy}"
 ICI="$(cd "$(dirname "$0")" && pwd)"
 
-HOTES_SVELTEKIT=(nodyx.org demo.nodyx.org sleemstudio.nodyx.org vieuxlooters.nodyx.org)
+HOTES_SVELTEKIT=(nodyx.org demo.nodyx.org sleemstudio.nodyx.org)
 
 # Retrouve le chemin JSON exact du bloc CSP pour un hote, quel que soit
 # l'index de sa route : les index peuvent avoir bouge depuis la derniere fois.
