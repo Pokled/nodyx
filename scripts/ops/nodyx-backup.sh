@@ -51,6 +51,7 @@ INSTANCES=(
   "sleemstudio:sleemstudio:/opt/sleemstudio"
   "demo:demo:/opt/demo"
   "polygone:polygone:/opt/polygone"
+  "wildlands:wildlands:/opt/wildlands"
 )
 
 # Bases SQLite des satellites, hors du modèle une-instance-un-PostgreSQL.
