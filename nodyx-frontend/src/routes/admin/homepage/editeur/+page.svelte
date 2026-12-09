@@ -15,12 +15,13 @@
 		toBlocks, toLayout, moveBlock, removeBlock, duplicateBlock, setSpan, insertRowAfter, insertIntoEmpty,
 		widthOf, WIDTHS, type EditorBlock, type WidthWord,
 	} from '$lib/homepage/editorModel'
-	import { historyStart, historyPush, historyUndo, historyRedo, publishStatus, blockTitle, structureBlocks, withHidden, moveToward, withFond, aloneInRow } from '$lib/homepage/editorState'
+	import { historyStart, historyPush, historyUndo, historyRedo, publishStatus, blockTitle, structureBlocks, withHidden, withPhone, moveToward, withFond, aloneInRow } from '$lib/homepage/editorState'
 	import { visibleFields, defaultsFor } from '$lib/homepage/fields'
 	import { ambiancePalette, type ShellTheme } from '$lib/shellTheme'
 	import { shellPreview } from '$lib/shellPreview'
 	import { onlineMembersStore, presenceReadyStore } from '$lib/socket'
 	import { liveOnlineCount, withOnlineCount } from '$lib/presence'
+	import { blockAnchors } from '$lib/homepage/blockAnchors'
 	import FieldInput from '$lib/components/homepage/editor/FieldInput.svelte'
 	import { publishChecks, checkCategories, fieldTarget, type PublishPoint } from '$lib/homepage/publishChecks'
 	import { ArrowUp, ArrowDown, Copy, Eye, EyeOff, Trash2, Undo2, Redo2, ChevronLeft, ChevronRight, Monitor, Tablet, Smartphone, Plus, Search, GripVertical, Check, TriangleAlert, Info } from 'lucide-svelte'
@@ -91,6 +92,9 @@
 	let focusN = 0
 	function toggleHidden(id: string) {
 		patchBlock(id, b => ({ ...b, extra: withHidden(b.extra, !b.extra.hidden) }))
+	}
+	function setPhone(id: string, show: boolean) {
+		patchBlock(id, b => ({ ...b, extra: withPhone(b.extra, show) }))
 	}
 	function move(id: string, dir: -1 | 1) { commit(moveBlock(blocks, id, dir)) }
 	function duplicate(id: string) { commit(duplicateBlock(blocks, id)) }
@@ -263,8 +267,13 @@
 		if (blockTitle(b)) parts.push(pluginName(b.widget))
 		if (widthOf(b.span) !== 'full') parts.push(widthName(b.span))
 		if (b.extra.hidden) parts.push(tFn('hpe.hidden'))
+		else if (b.extra.hide_mobile) parts.push(tFn('hpe.not_on_phone'))
 		return parts.map((x, i) => (i ? x.toLowerCase() : x)).join(', ')
 	}
+	// L'ancre de chaque bloc : le même calcul que la page publique (GridRenderer), donc le lien
+	// affiché ici mène toujours au bon bloc
+	const anchors = $derived(blockAnchors(blocks))
+	const anchorUrl = $derived(selected && anchors[selected.id] ? `${page.url.host}/#${anchors[selected.id]}` : '')
 	const hiddenCount = $derived(structure.filter(b => b.extra.hidden).length)
 	// Ce que les réglages montrent : la config sous sa forme actuelle (sans rien écrire)
 	const shownConfig = $derived(selected ? (selectedPlugin?.normalize?.(selected.config) ?? selected.config) : {})
@@ -296,7 +305,7 @@
 	{#if col.widget}
 		<div class="gr-chrome" class:on={col.id === selectedId}>
 			<span class="gr-chrome-tag">
-				<span>{pluginName(col.widget)}{#if col.hidden}, {tFn('hpe.hidden').toLowerCase()}{/if}</span>
+				<span>{pluginName(col.widget)}{#if col.hidden}, {tFn('hpe.hidden').toLowerCase()}{:else if col.hide_mobile}, {tFn('hpe.not_on_phone')}{/if}</span>
 				{#if col.id === selectedId}
 					<span class="gr-chrome-tools">
 						<button type="button" onclick={() => move(col.id, -1)} title={tFn('hpe.up')} aria-label={tFn('hpe.up')}><ArrowUp size={14} /></button>
@@ -503,16 +512,28 @@
 						{/if}
 					</section>
 
-					{#if advanced.length}
-						<details class="ed-sec ed-fold">
-							<summary><ChevronRight size={15} />{tFn('hpe.more_settings')}</summary>
-							<div>
-								{#each advanced as f (`${selected.id}:adv:${f.key}`)}
-									<FieldInput field={f} value={shownConfig[f.key]} onchange={(v, m) => setField(f.key, v, m)} t={tFn} {tr} categories={data.categories} token={token()} ctx={liveInstance} uid={`${selected.id}-adv-${f.key}`} />
-								{/each}
-							</div>
-						</details>
-					{/if}
+					<details class="ed-sec ed-fold">
+						<summary><ChevronRight size={15} />{tFn('hpe.more_settings')}</summary>
+						<div>
+							{#each advanced as f (`${selected.id}:adv:${f.key}`)}
+								<FieldInput field={f} value={shownConfig[f.key]} onchange={(v, m) => setField(f.key, v, m)} t={tFn} {tr} categories={data.categories} token={token()} ctx={liveInstance} uid={`${selected.id}-adv-${f.key}`} />
+							{/each}
+							<!-- Même interrupteur que les réglages du bloc : même aspect, même clavier -->
+							<FieldInput field={{ key: 'show_on_phone', type: 'boolean', label: tFn('hpe.show_on_phone'), hint: selected.extra.hide_mobile ? tFn('hpe.phone_off_help') : tFn('hpe.phone_on_help') }} value={!selected.extra.hide_mobile} onchange={(v) => setPhone(selected!.id, !!v)} t={tFn} {tr} categories={data.categories} token={token()} ctx={liveInstance} uid={`${selected.id}-phone`} />
+							{#if anchorUrl}
+								<label class="ed-ch ed-anchor-field">
+									<span class="ed-lb ed-lb--strong">{tFn('hpe.anchor')}</span>
+									<input type="text" class="ed-anchor" value={anchors[selected.id]} readonly onfocus={(e) => e.currentTarget.select()} />
+									<span class="ed-help">{tFn('hpe.anchor_help', { url: anchorUrl })}</span>
+								</label>
+							{/if}
+						</div>
+					</details>
+
+					<div class="ed-sec ed-zone-sup">
+						<button type="button" class="ed-btn ed-btn--lien" onclick={() => duplicate(selected!.id)}><Copy size={14} />{tFn('hpe.duplicate_block')}</button>
+						<button type="button" class="ed-btn ed-btn--lien ed-btn--danger" onclick={() => remove(selected!.id)}><Trash2 size={14} />{tFn('hpe.remove_block')}</button>
+					</div>
 				{:else}
 					<header class="ed-insp-head">
 						<p class="ed-type">{tFn('hpe.page')}</p>
@@ -660,6 +681,8 @@
 	   d'écran (GridRenderer, span_md et span_sm), quelle que soit la taille de cette fenêtre. */
 	.ed-page--tablet :global(.gr-col) { grid-column: span var(--col-span-md) !important; }
 	.ed-page--phone :global(.gr-col) { grid-column: span var(--col-span-sm) !important; }
+	/* Téléphone : un bloc éteint pour les téléphones reste visible ici, pâli, pour qu'on le retrouve */
+	.ed-page--phone :global(.gr-col.hide-mobile > :not(.gr-chrome)) { opacity: .35; }
 	.ed-page--phone :global(.gr-design .gr-row) { padding-left: 16px; padding-right: 16px; }
 
 	/* « Ajouter un bloc ici » entre deux rangées : une bande au survol, à cheval sur la limite */
@@ -717,6 +740,15 @@
 	.ed-seg button { padding: 6px 8px; border-radius: var(--nx-r-etiquette, 4px); color: var(--nx-text-muted); }
 	.ed-seg button.on { background: var(--nx-surface); color: var(--nx-text); font-weight: 600; box-shadow: 0 0 0 1px var(--nx-border); }
 	.ed-help { margin: 0; font-size: 12.5px; color: var(--nx-text-muted); line-height: 1.45; }
+	/* Plus de réglages : l'ancre du bloc (maquette) ; « Afficher sur téléphone » passe par FieldInput */
+	.ed-lb--strong { font-weight: 600; }
+	.ed-anchor-field { margin: 12px 0 14px; }
+	.ed-anchor { width: 100%; min-height: 34px; padding: 0 10px; border: 1px solid var(--nx-border); border-radius: var(--nx-r-controle, 6px); background: var(--nx-bg); color: var(--nx-text-muted); font: inherit; font-size: 13px; }
+	/* Dupliquer, supprimer : en bas des réglages, comme dans la maquette */
+	.ed-zone-sup { display: flex; flex-wrap: wrap; gap: 4px; }
+	.ed-btn--lien { border-color: transparent; background: transparent; color: var(--nx-header-accent); padding-inline: 8px; min-height: 32px; font-weight: 500; }
+	.ed-btn--lien:hover { background: var(--nx-bg); }
+	.ed-btn--danger { color: var(--nx-bad); }
 	/* Replié : « D'où vient ce qui s'affiche ? », « Plus de réglages » */
 	.ed-fold > summary { cursor: pointer; font-weight: 600; font-size: 13px; list-style: none; display: flex; align-items: center; gap: 6px; }
 	.ed-fold > summary::-webkit-details-marker { display: none; }

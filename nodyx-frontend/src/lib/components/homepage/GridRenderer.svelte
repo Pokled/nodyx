@@ -10,6 +10,7 @@
 	import { extensionIndex, type PublicExtension } from './extensionCatalog'
 	import { t as i18n } from '$lib/i18n'   // `t` est déjà utilisé pour le thème
 	import type { Snippet } from 'svelte'
+	import { blockAnchors } from '$lib/homepage/blockAnchors'
 
 	const tFn = $derived($i18n)
 
@@ -148,6 +149,9 @@
 	function colKey(row: GridRow, col: GridColumn) {
 		return `${row.id}:${col.id}`
 	}
+
+	// L'ancre de chaque bloc (/#vitrine) : même calcul que l'éditeur, qui l'affiche
+	const anchors = $derived(blockAnchors((layout?.rows ?? []).flatMap(r => r.columns ?? [])))
 </script>
 
 <!-- Injecter les CSS vars thème sur le conteneur racine -->
@@ -198,6 +202,7 @@
 					class:gr-col--chrome={!!blockChrome}
 					class:gr-col--hidden={!!blockChrome && col.hidden}
 					data-block={blockChrome ? col.id : undefined}
+					id={!editMode && !col.hidden ? anchors[col.id] : undefined}
 					style="
 						--col-span: {col.span};
 						--col-span-md: {colSpanMd(col)};
@@ -369,6 +374,8 @@
 	/* ── Column ────────────────────────────────────────────────────────────── */
 	.gr-col {
 		grid-column: span var(--col-span);
+		/* Un lien vers l'ancre du bloc (/#vitrine) ne le cache pas sous la barre du haut */
+		scroll-margin-top: 72px;
 		min-width: 0;
 		overflow: hidden;
 		position: relative;

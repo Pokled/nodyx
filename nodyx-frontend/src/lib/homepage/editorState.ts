@@ -76,6 +76,13 @@ export function withHidden<T extends { hidden?: boolean }>(extra: T, hidden: boo
 	return (hidden ? { ...rest, hidden: true } : rest) as T
 }
 
+/** « Afficher sur téléphone » : éteint, le bloc porte `hide_mobile` (la page publique le cache
+ *  sous 640 px) ; rallumé, la marque est RETIRÉE, comme pour `withHidden`. */
+export function withPhone<T extends { hide_mobile?: boolean }>(extra: T, show: boolean): T {
+	const { hide_mobile: _drop, ...rest } = extra
+	return (show ? rest : { ...rest, hide_mobile: true }) as T
+}
+
 /** Glisser-déposer dans la Structure : le bloc avance pas à pas (mêmes règles que les flèches,
  *  `moveBlock`) jusqu'à la place du bloc visé. S'il ne peut plus avancer (au bord de sa rangée),
  *  il s'arrête là : jamais de geste qui casse une rangée. */

@@ -137,6 +137,14 @@ describe('ajouter, retirer, déplacer, dupliquer', () => {
 		expect(bs.find(b => b.id === 'd')!.config.titre).toBe('bloc d')
 	})
 
+	it('dupliquer : la copie garde les réglages du bloc (caché sur téléphone…), sans les partager', () => {
+		const bs = duplicateBlock(toBlocks(PAGE), 'd', ids())
+		const copie = bs.find(b => b.id === 'n1')!
+		expect(copie.extra.hide_mobile).toBe(true)
+		copie.extra.hide_mobile = false
+		expect(bs.find(b => b.id === 'd')!.extra.hide_mobile).toBe(true)
+	})
+
 	it('un identifiant inconnu ne change rien', () => {
 		const bs = toBlocks(PAGE)
 		for (const f of [() => setSpan(bs, 'zz', 6), () => removeBlock(bs, 'zz'), () => moveBlock(bs, 'zz', 1), () => duplicateBlock(bs, 'zz'), () => duplicateBlock(bs, 'g')])
