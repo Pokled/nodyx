@@ -21,7 +21,6 @@ CSP_NODYX_ORG="default-src 'self'; script-src 'self' 'unsafe-inline' https://www
 declare -A CSP=(
   [sleemstudio.nodyx.org]="$CSP_STANDARD"
   [demo.nodyx.org]="$CSP_STANDARD"
-  [vieuxlooters.nodyx.org]="$CSP_STANDARD"
   [nodyx.org]="$CSP_NODYX_ORG"
 )
 

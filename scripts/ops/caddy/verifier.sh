@@ -19,7 +19,6 @@ HOTES=(
   olympus.nodyx.org
   demo.nodyx.org
   sleemstudio.nodyx.org
-  vieuxlooters.nodyx.org
   start.nodyx.org
   library.nodyx.org
   extensions.nodyx.org

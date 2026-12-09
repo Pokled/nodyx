@@ -38,7 +38,6 @@ declare -A CIBLES=(
   [nodyx-core]="3000:pm2"
   [demo-core]="3001:pm2"
   [sleemstudio-core]="3002:pm2"
-  [vieuxlooters-core]="3003:pm2"
   [nodyx-frontend]="5173:pm2"
   [nodyx-relay]="7001:systemd"
   [nodyx-server]="3100:systemd"
