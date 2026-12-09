@@ -93,6 +93,21 @@ describe('masquer, réafficher', () => {
 	})
 })
 
+import { withPhone } from './editorState'
+
+describe('afficher sur téléphone', () => {
+	it('éteint puis rallumé : le bloc redevient exactement le bloc publié', () => {
+		const b = toBlocks(PAGE)
+		b[0].extra = withPhone(withPhone(b[0].extra, false), true)
+		expect(b[0].extra).toEqual({})
+		expect(publishStatus(toLayout(b), PAGE)).toBe('published')
+	})
+
+	it('éteint : hide_mobile est posé, le reste de la colonne est gardé', () => {
+		expect(withPhone<ColumnExtra>({ hidden: true, fond: 'sombre' }, false)).toEqual({ hidden: true, fond: 'sombre', hide_mobile: true })
+	})
+})
+
 import { moveToward } from './editorState'
 
 describe('glisser-déposer dans la Structure', () => {

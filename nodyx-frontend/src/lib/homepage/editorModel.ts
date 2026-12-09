@@ -139,7 +139,7 @@ export function removeBlock(blocks: EditorBlock[], id: string, idGen: IdGen = ge
 	return [...rows.slice(0, r).flat(), ...replacement, ...rows.slice(r + 1).flat()]
 }
 
-export interface NewBlock { widget: string; config: Record<string, unknown>; span?: number }
+export interface NewBlock { widget: string; config: Record<string, unknown>; span?: number; extra?: ColumnExtra }
 
 /** Ajoute un bloc dans une place libre : il en prend la largeur exacte. */
 export function insertIntoEmpty(blocks: EditorBlock[], emptyId: string, nb: NewBlock, idGen: IdGen = genId): EditorBlock[] {
@@ -152,7 +152,7 @@ export function insertIntoEmpty(blocks: EditorBlock[], emptyId: string, nb: NewB
 export function insertRowAfter(blocks: EditorBlock[], afterId: string | null, nb: NewBlock, idGen: IdGen = genId): EditorBlock[] {
 	const rows = groupRows(blocks)
 	const at = afterId === null ? 0 : rows.findIndex(g => g.some(b => b.id === afterId)) + 1
-	const created = refill([{ id: idGen(), widget: nb.widget, config: clone(nb.config), span: clampSpan(nb.span ?? 12), extra: {}, row: { id: '', ...DEFAULT_ROW }, startsRow: true }], { id: idGen(), ...DEFAULT_ROW }, idGen)
+	const created = refill([{ id: idGen(), widget: nb.widget, config: clone(nb.config), span: clampSpan(nb.span ?? 12), extra: clone(nb.extra ?? {}), row: { id: '', ...DEFAULT_ROW }, startsRow: true }], { id: idGen(), ...DEFAULT_ROW }, idGen)
 	const pos = at <= 0 ? 0 : at
 	return [...rows.slice(0, pos).flat(), ...created, ...rows.slice(pos).flat()]
 }
@@ -180,9 +180,10 @@ export function moveBlock(blocks: EditorBlock[], id: string, dir: -1 | 1): Edito
 	return [...rows.slice(0, r).flat(), ...fixed, ...rows.slice(r + 1).flat()]
 }
 
-/** Duplique un bloc sur sa propre rangée, juste en dessous, à la même largeur. */
+/** Duplique un bloc sur sa propre rangée, juste en dessous, à la même largeur et avec les mêmes
+ *  réglages (caché sur téléphone, fond, masqué…) : une vraie copie du bloc. */
 export function duplicateBlock(blocks: EditorBlock[], id: string, idGen: IdGen = genId): EditorBlock[] {
 	const b = blocks.find(x => x.id === id)
 	if (!b || isEmpty(b)) return blocks
-	return insertRowAfter(blocks, id, { widget: b.widget!, config: b.config, span: b.span }, idGen)
+	return insertRowAfter(blocks, id, { widget: b.widget!, config: b.config, span: b.span, extra: b.extra }, idGen)
 }
