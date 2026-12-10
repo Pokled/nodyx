@@ -11,6 +11,7 @@
 	import { t as i18n } from '$lib/i18n'   // `t` est déjà utilisé pour le thème
 	import type { Snippet } from 'svelte'
 	import { blockAnchors } from '$lib/homepage/blockAnchors'
+	import { columnsForMember } from '$lib/homepage/visitorOnly'
 
 	const tFn = $derived($i18n)
 
@@ -119,7 +120,7 @@
 	// la rangée, d'un bord à l'autre. Seulement quand la grille suit la base de design.
 	function rowFondClass(row: GridRow): string {
 		if (!design) return ''
-		const ws = row.columns.filter(c => c.widget)
+		const ws = columnsFor(row).filter(c => c.widget)
 		const f = ws.length === 1 ? ws[0].fond : undefined
 		return f === 'sombre' ? 'gr-row--fond gr-row--fond-sombre nx-band-dark' : f === 'clair' ? 'gr-row--fond gr-row--fond-clair' : ''
 	}
@@ -148,6 +149,13 @@
 
 	function colKey(row: GridRow, col: GridColumn) {
 		return `${row.id}:${col.id}`
+	}
+
+	// Un membre connecté ne voit pas les blocs faits pour les visiteurs (« Rejoins la
+	// communauté ») ; l'éditeur, lui, montre toujours tous les blocs.
+	function columnsFor(row: GridRow): GridColumn[] {
+		if (editMode || blockChrome || !user) return row.columns
+		return columnsForMember(row.columns)
 	}
 
 	// L'ancre de chaque bloc (/#vitrine) : même calcul que l'éditeur, qui l'affiche
@@ -185,7 +193,7 @@
 				</div>
 			{/if}
 
-			{#each row.columns as col, colIdx (col.id)}
+			{#each columnsFor(row) as col, colIdx (col.id)}
 				{@const plugin  = col.widget ? getPlugin(col.widget) : null}
 				{@const dynamic = col.widget ? getDynamic(col.widget) : null}
 				{@const ext     = col.widget ? getExtension(col.widget) : null}
