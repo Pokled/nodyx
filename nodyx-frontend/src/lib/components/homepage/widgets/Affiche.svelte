@@ -4,11 +4,14 @@
 	// Un seul mouvement : l'image se pose doucement au chargement (rien si l'utilisateur a
 	// demandé moins d'animations). Couleurs, police et coins : ceux de la grille (--np, --nt…).
 	import { afficheOf } from '../plugins/afficheSchema'
+	import { shownButtons } from '$lib/homepage/visitorOnly'
 
-	let { config = {} }: { config?: Record<string, unknown>; instance?: Record<string, unknown>; user?: unknown } = $props()
+	let { config = {}, user = null }: { config?: Record<string, unknown>; instance?: Record<string, unknown>; user?: unknown } = $props()
 	const a = $derived(afficheOf(config))
+	// Un membre connecté ne voit pas « Rejoindre » : il est déjà là
+	const btns = $derived(shownButtons(a.cta, a.cta2, !!user))
 	const pos = $derived(a.focus === 'haut' ? '50% 0%' : a.focus === 'bas' ? '50% 100%' : '50% 50%')
-	const hasText = $derived(!!(a.kicker || a.title || a.text || (a.cta.text && a.cta.href) || (a.cta2.text && a.cta2.href)))
+	const hasText = $derived(!!(a.kicker || a.title || a.text || btns.length > 0))
 </script>
 
 {#if a.src}
@@ -24,10 +27,9 @@
 					{#if a.kicker}<p class="af-kicker">{a.kicker}</p>{/if}
 					{#if a.title}<h1 class="af-title">{a.title}</h1>{/if}
 					{#if a.text}<p class="af-text">{a.text}</p>{/if}
-					{#if (a.cta.text && a.cta.href) || (a.cta2.text && a.cta2.href)}
+					{#if btns.length}
 						<div class="af-actions">
-							{#if a.cta.text && a.cta.href}<a class="af-btn af-btn--main" href={a.cta.href}>{a.cta.text}</a>{/if}
-							{#if a.cta2.text && a.cta2.href}<a class="af-btn af-btn--second" href={a.cta2.href}>{a.cta2.text}</a>{/if}
+							{#each btns as b, i (i)}<a class="af-btn {b.main ? 'af-btn--main' : 'af-btn--second'}" href={b.href}>{b.text}</a>{/each}
 						</div>
 					{/if}
 				</div>

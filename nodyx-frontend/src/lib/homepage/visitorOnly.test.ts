@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { compile } from 'svelte/compiler'
-import { columnsForMember } from './visitorOnly'
+import { columnsForMember, isGuestLink, shownButtons } from './visitorOnly'
 import type { GridColumn } from '$lib/types/homepage'
 
 const col = (id: string, span: number, widget: string | null, extra: Partial<GridColumn> = {}): GridColumn =>
@@ -56,6 +56,52 @@ describe('câblage', () => {
 	it('les fichiers touchés compilent (un commentaire mal placé avait cassé une ligne)', () => {
 		for (const f of ['../components/homepage/GridRenderer.svelte', '../components/homepage/widgets/RecentThreads.svelte', '../components/homepage/widgets/ArticleSlideshow.svelte']) {
 			expect(() => compile(lire(f), { filename: f })).not.toThrow()
+		}
+	})
+})
+
+describe('boutons « Rejoindre » et « Se connecter » cachés aux membres connectés', () => {
+	const join = { text: 'Rejoindre la compagnie', href: '/auth/register' }
+	const forum = { text: 'Visiter le forum', href: '/forum' }
+
+	it('reconnaît les liens réservés aux visiteurs, et seulement eux', () => {
+		for (const h of ['/auth/register', '/auth/login', '/auth/register?ref=accueil', 'https://wildlands.nodyx.org/auth/login/'])
+			expect(isGuestLink(h)).toBe(true)
+		for (const h of ['/forum', '/auth/forgot-password', '/about', '#rejoindre', ''])
+			expect(isGuestLink(h)).toBe(false)
+	})
+
+	it('visiteur : les deux boutons, rôles inchangés', () => {
+		expect(shownButtons(join, forum, false)).toEqual([{ ...join, main: true }, { ...forum, main: false }])
+	})
+
+	it('membre : « Rejoindre » disparaît et « Visiter le forum » devient le bouton principal', () => {
+		expect(shownButtons(join, forum, true)).toEqual([{ ...forum, main: true }])
+	})
+
+	it('membre : un bloc sans bouton d’inscription ne change pas', () => {
+		const news = { text: 'Les nouveautés', href: '/forum/annonces' }
+		expect(shownButtons(news, forum, true)).toEqual([{ ...news, main: true }, { ...forum, main: false }])
+	})
+
+	it('un bouton sans texte ou sans lien n’apparaît pas', () => {
+		expect(shownButtons({ text: '', href: '/forum' }, forum, false)).toEqual([{ ...forum, main: false }])
+	})
+
+	it('câblage : l’affiche, la vitrine et l’en-tête appliquent la règle', () => {
+		for (const f of ['Affiche', 'Vitrine']) {
+			const w = lire(`../components/homepage/widgets/${f}.svelte`)
+			expect(w).toContain('shownButtons(')
+			expect(w).toContain('!!user')
+			expect(w).not.toMatch(/\{#if a?\.?cta\.text && a?\.?cta\.href\}/)
+		}
+		expect(lire('../components/homepage/widgets/Header.svelte')).toMatch(/ctaVisible = \$derived\(.*!\(user && isGuestLink\(ctaUrl\)\)\)/)
+	})
+
+	it('les trois blocs compilent sans avertissement (styles des boutons conservés)', () => {
+		for (const f of ['Affiche', 'Vitrine', 'Header']) {
+			const p = `../components/homepage/widgets/${f}.svelte`
+			expect(compile(lire(p), { filename: p }).warnings.map(w => w.code)).toEqual([])
 		}
 	})
 })

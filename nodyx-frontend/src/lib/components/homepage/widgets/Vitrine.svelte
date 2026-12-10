@@ -4,9 +4,10 @@
 	// Couleurs, police et arrondi viennent de la grille (--np, --nt, --nr…) : quand elle suit
 	// une ambiance v2, c'est la base de design, en clair comme en sombre.
 	import { safeHref, safeImg } from './vitrineUrls'
+	import { shownButtons } from '$lib/homepage/visitorOnly'
 	import { normalizeVitrine, MAX_TILES, type VitrineTile } from '../plugins/vitrineSchema'
 
-	let { config: raw = {} }: { config?: Record<string, unknown>; instance?: Record<string, unknown>; user?: unknown } = $props()
+	let { config: raw = {}, user = null }: { config?: Record<string, unknown>; instance?: Record<string, unknown>; user?: unknown } = $props()
 	// Les anciennes vitrines (images à plat) se lisent comme une liste d'affiches
 	const config = $derived(normalizeVitrine(raw))
 
@@ -15,6 +16,8 @@
 	const text = $derived(str('text'))
 	const cta = $derived({ text: str('cta_text'), href: safeHref(str('cta_url')) })
 	const cta2 = $derived({ text: str('cta2_text'), href: safeHref(str('cta2_url')) })
+	// Un membre connecté ne voit pas « Rejoindre » : il est déjà là
+	const btns = $derived(shownButtons(cta, cta2, !!user))
 	/** Disposition des affiches : une grande et les autres autour, toutes égales, ou en bande */
 	const disp = $derived((['grande', 'egales', 'bande'] as const).find(d => d === config.disp) ?? 'grande')
 	const tiles = $derived(((config.tiles as VitrineTile[]) ?? [])
@@ -30,10 +33,9 @@
 	<div class="vt-text">
 		{#if title}<h1 class="vt-title">{title}</h1>{/if}
 		{#if text}<p class="vt-lead">{text}</p>{/if}
-		{#if (cta.text && cta.href) || (cta2.text && cta2.href)}
+		{#if btns.length}
 			<div class="vt-actions">
-				{#if cta.text && cta.href}<a class="vt-btn vt-btn--main" href={cta.href}>{cta.text}</a>{/if}
-				{#if cta2.text && cta2.href}<a class="vt-btn vt-btn--second" href={cta2.href}>{cta2.text}</a>{/if}
+				{#each btns as b, i (i)}<a class="vt-btn {b.main ? 'vt-btn--main' : 'vt-btn--second'}" href={b.href}>{b.text}</a>{/each}
 			</div>
 		{/if}
 	</div>

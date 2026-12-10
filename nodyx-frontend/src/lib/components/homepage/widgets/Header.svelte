@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isGuestLink } from '$lib/homepage/visitorOnly'
 	import { onMount, onDestroy } from 'svelte'
 	import { t } from '$lib/i18n'
 	import { thumb, thumbSrcset } from '$lib/thumb'
@@ -68,7 +69,8 @@
 	const showCta  = $derived((config.show_cta as boolean) ?? false)
 	const ctaText  = $derived((config.cta_text as string) || '')
 	const ctaUrl   = $derived((config.cta_url as string) || '')
-	const ctaVisible = $derived(showCta && !!ctaText && !!ctaUrl)
+	// Un membre connecté ne voit pas un bouton « Rejoindre » ou « Se connecter »
+	const ctaVisible = $derived(showCta && !!ctaText && !!ctaUrl && !(user && isGuestLink(ctaUrl)))
 
 	// ── Docks (stats / membres en ligne) — mêmes clés que hero-banner ──────────
 	const showStats  = $derived((config.show_stats as boolean) ?? true)
