@@ -26,6 +26,7 @@ const k = (id: string) => ({ nameKey: `hpe.cat.${id}.name`, descKey: `hpe.cat.${
 
 export const CATALOG: CatalogEntry[] = [
 	// ── Accueillir ──
+	{ id: 'affiche', group: 'welcome', ...k('affiche'), sketch: [r(0, 0, 100, 40, 'ink'), r(4, 30, 46, 24, 'soft'), r(8, 35, 30, 5, 'ink'), r(8, 44, 16, 6, 'accent')] },
 	{ id: 'vitrine', group: 'welcome', ...k('vitrine'), sketch: [r(0, 6, 44, 10, 'ink'), r(0, 20, 38, 4, 'soft'), r(0, 27, 34, 4, 'soft'), r(0, 38, 22, 8, 'accent'), r(52, 0, 26, 56, 'ink'), r(81, 0, 19, 27, 'accent'), r(81, 29, 19, 27, 'soft')] },
 	{ id: 'hero-banner', group: 'welcome', ...k('hero-banner'), sketch: [r(0, 0, 100, 56, 'ink'), r(28, 18, 44, 7, 'soft'), r(38, 32, 24, 8, 'accent')] },
 	{ id: 'header', group: 'welcome', ...k('header'), sketch: [r(0, 0, 100, 56, 'soft'), r(8, 30, 18, 18, 'ink'), r(30, 34, 40, 7, 'ink')] },
