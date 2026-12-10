@@ -253,6 +253,7 @@ deploy_instance() {
 deploy_instance sleemstudio
 deploy_instance demo
 deploy_instance polygone
+deploy_instance wildlands
 
 # ── 7. Vérification : on ne déclare le succès qu'après l'avoir constaté ──────
 head_ "Vérification des services"
@@ -262,6 +263,7 @@ check_url "nodyx.org/translate"   "https://nodyx.org/translate"
 check_url "sleemstudio.nodyx.org" "https://sleemstudio.nodyx.org/"
 check_url "demo.nodyx.org"        "https://demo.nodyx.org/"
 check_url "polygone.nodyx.org"    "https://polygone.nodyx.org/"
+check_url "wildlands.nodyx.org"   "https://wildlands.nodyx.org/"
 check_url "nodyx.dev"             "https://nodyx.dev/"
 check_url "start.nodyx.org"       "https://start.nodyx.org/"
 check_url "extensions.nodyx.org"  "https://extensions.nodyx.org/"
