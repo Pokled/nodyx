@@ -4,7 +4,7 @@ import { apiFetch } from '$lib/api'
 
 export const load: PageServerLoad = async ({ fetch, parent, url }) => {
 	const { token } = await parent()
-	if (!token) redirect(302, `/auth/login?redirectTo=/wiki`)
+	// Sans compte : le cœur ne renvoie que les pages publiques (plus de détour par la connexion)
 
 	const category = url.searchParams.get('category') ?? ''
 	const search   = url.searchParams.get('search')   ?? ''
@@ -16,7 +16,7 @@ export const load: PageServerLoad = async ({ fetch, parent, url }) => {
 	const path = `/wiki${params.size ? '?' + params.toString() : ''}`
 
 	const res = await apiFetch(fetch, path, {
-		headers: { Authorization: `Bearer ${token}` },
+		headers: token ? { Authorization: `Bearer ${token}` } : {},
 	})
 
 	if (res.status === 503) redirect(302, '/')  // module disabled

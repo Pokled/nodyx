@@ -76,6 +76,27 @@ export async function seoEvents(fetch: Fetch): Promise<SeoEvent[]> {
 	}
 }
 
+export interface SeoWikiPage { slug: string; title: string; updated_at: string | null }
+
+/**
+ * Les pages publiques du wiki, lues SANS compte : le cœur ne rend alors que les pages
+ * marquées publiques (et rien du tout si le module wiki est éteint). Le filtre sur
+ * is_public est refait ici : une page réservée aux membres ne doit jamais finir dans
+ * un fichier pour robots.
+ */
+export async function seoWikiPages(fetch: Fetch): Promise<SeoWikiPage[]> {
+	try {
+		const r = await apiFetch(fetch, '/wiki')
+		if (!r.ok) return []
+		return (((await r.json()).pages ?? []) as any[])
+			.filter(p => p.is_public === true && p.slug)
+			.map(p => ({ slug: p.slug, title: p.title, updated_at: p.updated_at ?? p.created_at ?? null }))
+	} catch {
+		return []
+	}
+}
+
+export const wikiPath = (w: SeoWikiPage) => `/wiki/${encodeURIComponent(w.slug)}`
 export const threadPath = (t: SeoThread) => `/forum/${encodeURIComponent(t.category_slug ?? t.category_id)}/${encodeURIComponent(t.slug ?? t.id)}`
 export const categoryPath = (c: SeoCategory) => `/forum/${encodeURIComponent(c.slug ?? c.id)}`
 

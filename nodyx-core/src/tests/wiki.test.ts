@@ -112,11 +112,42 @@ function restoreRedis() {
 describe('GET /api/v1/wiki', () => {
   beforeEach(() => { vi.resetAllMocks(); restoreRedis() })
 
-  it('requires authentication', async () => {
+  // Depuis le 10/12/2026 : un visiteur sans compte lit le wiki, mais seulement les pages publiques
+  it('un visiteur sans compte ne reçoit que les pages publiques', async () => {
     mockModuleEnabled()
+    vi.mocked(db.query)
+      .mockResolvedValueOnce({ rows: [{ ...FAKE_PAGE, is_public: true }], rowCount: 1 } as any)
+      .mockResolvedValueOnce({ rows: [{ category: 'Documentation' }], rowCount: 1 } as any)
     const app = await buildApp(app => wikiRoutes(app))
     const res = await app.inject({ method: 'GET', url: '/' })
-    expect(res.statusCode).toBe(401)
+    expect(res.statusCode).toBe(200)
+    const [listSql] = vi.mocked(db.query).mock.calls[0]
+    const [catSql]  = vi.mocked(db.query).mock.calls[1]
+    expect(String(listSql)).toMatch(/AND w\.is_public = true/)
+    expect(String(catSql)).toMatch(/is_public = true/)
+  })
+
+  it('un membre connecté voit toutes les pages, publiques ou non', async () => {
+    mockModuleEnabled()
+    vi.mocked(db.query)
+      .mockResolvedValueOnce({ rows: [FAKE_PAGE], rowCount: 1 } as any)
+      .mockResolvedValueOnce({ rows: [], rowCount: 0 } as any)
+    const app = await buildApp(app => wikiRoutes(app))
+    await app.inject({ method: 'GET', url: '/', headers: { Authorization: `Bearer ${MEMBER_TOKEN}` } })
+    const [listSql] = vi.mocked(db.query).mock.calls[0]
+    const [catSql]  = vi.mocked(db.query).mock.calls[1]
+    expect(String(listSql)).not.toMatch(/is_public = true/)
+    expect(String(catSql)).not.toMatch(/is_public = true/)
+  })
+
+  it('un membre banni reste refusé (403), comme avant', async () => {
+    mockModuleEnabled()
+    vi.mocked(redis.exists).mockImplementation((key: string) => Promise.resolve(1))
+    const app = await buildApp(app => wikiRoutes(app))
+    const res = await app.inject({ method: 'GET', url: '/', headers: { Authorization: `Bearer ${MEMBER_TOKEN}` } })
+    expect(res.statusCode).toBe(403)
+    expect(res.json()).toMatchObject({ code: 'BANNED' })
+    expect(vi.mocked(db.query)).not.toHaveBeenCalled()
   })
 
   it('returns 503 when wiki module is disabled', async () => {
@@ -190,11 +221,46 @@ describe('GET /api/v1/wiki', () => {
 describe('GET /api/v1/wiki/:slug', () => {
   beforeEach(() => { vi.resetAllMocks(); restoreRedis() })
 
-  it('requires authentication', async () => {
+  it('un visiteur sans compte lit une page publique', async () => {
     mockModuleEnabled()
+    vi.mocked(db.query)
+      .mockResolvedValueOnce({ rows: [{ ...FAKE_PAGE, is_public: true }], rowCount: 1 } as any)
+      .mockResolvedValueOnce({ rows: [], rowCount: 1 } as any)
     const app = await buildApp(app => wikiRoutes(app))
-    const res = await app.inject({ method: 'GET', url: '/guide-demarrage-a1b2c3d4' })
-    expect(res.statusCode).toBe(401)
+    const res = await app.inject({ method: 'GET', url: `/${FAKE_PAGE.slug}` })
+    expect(res.statusCode).toBe(200)
+    expect(res.json().title).toBe('Guide de démarrage')
+  })
+
+  it('une page réservée aux membres répond 404 à un visiteur, sans rien révéler ni compter de vue', async () => {
+    mockModuleEnabled()
+    vi.mocked(db.query).mockResolvedValueOnce({ rows: [FAKE_PAGE], rowCount: 1 } as any) // is_public: false
+    const app = await buildApp(app => wikiRoutes(app))
+    const res = await app.inject({ method: 'GET', url: `/${FAKE_PAGE.slug}` })
+    expect(res.statusCode).toBe(404)
+    expect(res.json()).toEqual({ error: 'Page introuvable.', code: 'WIKI_PAGE_NOT_FOUND' })
+    expect(res.body).not.toContain('Guide de démarrage')
+    await new Promise(r => setTimeout(r, 10))
+    expect(vi.mocked(db.query).mock.calls.some(([sql]) => String(sql).includes('views = views + 1'))).toBe(false)
+  })
+
+  it('un membre connecté lit une page réservée aux membres', async () => {
+    mockModuleEnabled()
+    vi.mocked(db.query)
+      .mockResolvedValueOnce({ rows: [FAKE_PAGE], rowCount: 1 } as any)
+      .mockResolvedValueOnce({ rows: [], rowCount: 1 } as any)
+    const app = await buildApp(app => wikiRoutes(app))
+    const res = await app.inject({ method: 'GET', url: `/${FAKE_PAGE.slug}`, headers: { Authorization: `Bearer ${MEMBER_TOKEN}` } })
+    expect(res.statusCode).toBe(200)
+  })
+
+  it('un membre banni ne lit pas une page réservée (403)', async () => {
+    mockModuleEnabled()
+    vi.mocked(redis.exists).mockImplementation((key: string) => Promise.resolve(1))
+    const app = await buildApp(app => wikiRoutes(app))
+    const res = await app.inject({ method: 'GET', url: `/${FAKE_PAGE.slug}`, headers: { Authorization: `Bearer ${MEMBER_TOKEN}` } })
+    expect(res.statusCode).toBe(403)
+    expect(vi.mocked(db.query)).not.toHaveBeenCalled()
   })
 
   it('returns 404 for unknown slug', async () => {
@@ -206,7 +272,7 @@ describe('GET /api/v1/wiki/:slug', () => {
       headers: { Authorization: `Bearer ${MEMBER_TOKEN}` },
     })
     expect(res.statusCode).toBe(404)
-    expect(res.json()).toMatchObject({ error: 'Page introuvable.' })
+    expect(res.json()).toMatchObject({ error: 'Page introuvable.', code: 'WIKI_PAGE_NOT_FOUND' })
   })
 
   it('returns full page content', async () => {

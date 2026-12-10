@@ -4,7 +4,7 @@
 // de liste ne disait quand elle avait changé (lastmod, le seul repère que Google
 // lit encore ; changefreq et priority sont ignorés, on ne les envoie plus).
 import type { RequestHandler } from './$types'
-import { seoCategories, seoAllThreads, seoEvents, threadPath, categoryPath, xml } from '$lib/server/seoData'
+import { seoCategories, seoAllThreads, seoEvents, seoWikiPages, threadPath, categoryPath, wikiPath, xml } from '$lib/server/seoData'
 
 const day = (iso: string | null | undefined) => {
 	const d = iso ? new Date(iso) : null
@@ -15,7 +15,7 @@ const entry = (loc: string, lastmod?: string) =>
 
 export const GET: RequestHandler = async ({ fetch, url }) => {
 	const o = url.origin
-	const [cats, events] = await Promise.all([seoCategories(fetch), seoEvents(fetch)])
+	const [cats, events, wiki] = await Promise.all([seoCategories(fetch), seoEvents(fetch), seoWikiPages(fetch)])
 	const threads = await seoAllThreads(fetch, cats)
 
 	// Une catégorie change quand l'un de ses sujets change ; le forum, quand l'une d'elles change
@@ -34,6 +34,9 @@ export const GET: RequestHandler = async ({ fetch, url }) => {
 		...cats.map(c => entry(`${o}${categoryPath(c)}`, latest.get(c.id) ?? day(c.updated_at))),
 		...threads.map(t => entry(`${o}${threadPath(t)}`, day(t.updated_at ?? t.created_at))),
 		...events.map(e => entry(`${o}/calendar/${e.id}`)),
+		// Le wiki : seulement ses pages publiques, et sa page d'accueil s'il en a
+		...(wiki.length ? [entry(`${o}/wiki`, wiki.map(w => day(w.updated_at)).filter(Boolean).sort().at(-1))] : []),
+		...wiki.map(w => entry(`${o}${wikiPath(w)}`, day(w.updated_at))),
 	]
 
 	const body = `<?xml version="1.0" encoding="UTF-8"?>
