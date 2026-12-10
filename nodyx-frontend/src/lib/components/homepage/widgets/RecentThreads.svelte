@@ -63,7 +63,8 @@
 
 	function timeAgo(dateStr: string): string {
 		const min = (new Date(dateStr).getTime() - Date.now()) / 60000 // négatif = passé
-		const rtf = new Intl.RelativeTimeFormat(loc, { numeric: 'auto', style: 'short' }  // « narrow » donne « -9 h » en français)
+		// Style court : « narrow » écrit « -9 h » en français, au lieu de « il y a 9 h »
+		const rtf = new Intl.RelativeTimeFormat(loc, { numeric: 'auto', style: 'short' })
 		if (Math.abs(min) < 60) return rtf.format(Math.round(min), 'minute')
 		const h = min / 60
 		if (Math.abs(h) < 24)   return rtf.format(Math.round(h), 'hour')

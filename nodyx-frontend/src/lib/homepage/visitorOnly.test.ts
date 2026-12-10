@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { compile } from 'svelte/compiler'
 import { columnsForMember } from './visitorOnly'
 import type { GridColumn } from '$lib/types/homepage'
 
@@ -50,5 +51,11 @@ describe('câblage', () => {
 			expect(w).toMatch(/style: 'short'/)
 		}
 		expect(new Intl.RelativeTimeFormat('fr', { numeric: 'auto', style: 'short' }).format(-9, 'hour')).toMatch(/^il y a\s9\sh$/u)
+	})
+
+	it('les fichiers touchés compilent (un commentaire mal placé avait cassé une ligne)', () => {
+		for (const f of ['../components/homepage/GridRenderer.svelte', '../components/homepage/widgets/RecentThreads.svelte', '../components/homepage/widgets/ArticleSlideshow.svelte']) {
+			expect(() => compile(lire(f), { filename: f })).not.toThrow()
+		}
 	})
 })
