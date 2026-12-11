@@ -297,7 +297,7 @@ export default async function socialRoutes(app: FastifyInstance) {
         await db.query(
           `INSERT INTO admin_audit_log (actor_id, actor_username, action, target_type, target_id, target_label, metadata)
            SELECT $1, u.username, 'status_post_deleted', 'user', $2, $3, $4 FROM users u WHERE u.id = $1`,
-          [userId, target[0].author_id, target[0].username, JSON.stringify({ post_id: id, excerpt: target[0].content.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) })])
+          [userId, target[0].author_id, target[0].username, JSON.stringify({ post_id: id, excerpt: target[0].content.replace(/<[^<>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) })])
       } catch { /* le journal ne bloque jamais la modération */ }
     }
 

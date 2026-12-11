@@ -116,6 +116,6 @@ export function checkContent(text: string, opts: { silent?: boolean } = {}): Con
  */
 export function checkHtmlContent(html: string): ContentCheckResult {
   // Extraction texte brut : on supprime les balises HTML
-  const plain = html.replace(/<[^>]+>/g, ' ')
+  const plain = html.replace(/<[^<>]+>/g, ' ')
   return checkContent(plain)
 }

@@ -39,7 +39,7 @@ const ACTION_OUTCOME: Record<string, SandboxOutcome> = {
 }
 
 export async function runSandbox(input: { content: string; surface: Surface; accountAgeDays?: number; role?: string }): Promise<SandboxResult> {
-  const sys = checkContent(input.content.replace(/<[^>]+>/g, ' '), { silent: true })
+  const sys = checkContent(input.content.replace(/<[^<>]+>/g, ' '), { silent: true })
   const { rows } = await db.query(
     `SELECT id, name, type, params, action, action_duration, escalation, immunized_role_types, immunized_grade_ids,
             dry_run, enabled, scopes, preset_key, customized, conditions, created_at::text, updated_at::text

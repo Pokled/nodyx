@@ -17,7 +17,7 @@ import type { AutomodRuleParams } from './types'
 const MAX_SCAN = 10_000  // au-delà, on n'examine que le début (garde-fou)
 
 function plain(s: string): string {
-  return s.slice(0, MAX_SCAN * 2).replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').slice(0, MAX_SCAN)
+  return s.slice(0, MAX_SCAN * 2).replace(/<[^<>]+>/g, ' ').replace(/&nbsp;/g, ' ').slice(0, MAX_SCAN)
 }
 
 // ─── keywords ────────────────────────────────────────────────────────────────

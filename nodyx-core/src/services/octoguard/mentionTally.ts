@@ -30,7 +30,7 @@ export function tallyMentions(content: string): MentionTally {
     const v = value.toLowerCase()
     if (v.startsWith('u:')) t.people++
     else t.groups.push(v.slice(2))
-    if (t.sample.length < 3) t.sample.push(whole.replace(/<[^>]+>/g, '').trim() || `@${v.slice(2)}`)
+    if (t.sample.length < 3) t.sample.push(whole.replace(/<[^<>]+>/g, '').trim() || `@${v.slice(2)}`)
     return ' '
   })
   for (const m of rest.matchAll(AT_RE)) {

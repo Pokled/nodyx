@@ -587,7 +587,7 @@ export function registerSocketIO(server: Server): void {
                 provider:       'twitch',
                 authorUsername: username,
                 authorUserId:   userId,
-                text:           content.replace(/<[^>]+>/g, '').trim(),
+                text:           content.replace(/<[^<>]+>/g, '').trim(),
                                 // strip HTML pour Twitch chat (texte brut)
               }))
             .then(r => {

@@ -71,7 +71,7 @@ export function outcomeFor(rule: Pick<AutomodRuleRow, 'action' | 'dry_run'>): Nu
 /** Le jugement, pur : la liste des règles et le profil sont fournis. */
 export function judge(content: string, rules: AutomodRuleRow[], user: PipelineUserCtx, surface: 'chat' | 'forum', extra: { mentionCount?: number } = {}): Nudge | null {
   // Le filtre du serveur (symboles haineux, motifs de l'admin) refuse avant tout
-  if (!checkContent(content.replace(/<[^>]+>/g, ' '), { silent: true }).ok) return { outcome: 'refuse', kind: 'other' }
+  if (!checkContent(content.replace(/<[^<>]+>/g, ' '), { silent: true }).ok) return { outcome: 'refuse', kind: 'other' }
   let best: AutomodRuleRow | null = null
   for (const rule of rules) {
     if (rule.dry_run) continue                      // observer : ne décide jamais

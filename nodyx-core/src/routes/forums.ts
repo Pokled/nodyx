@@ -33,8 +33,11 @@ import { announceThread } from '../services/webhooks/announce'
 // un titre contenant </script><script>... ressortait tel quel dans le JSON-LD de
 // la page du fil et dans l'extrait ts_headline() de la recherche, deux points
 // d'injection non authentifiés (trouvé en audit le 17/09).
-function stripTitleTags(title: string): string {
-  return title.replace(/<[^>]*>/g, '').trim()
+// En un passage, puis plus aucun chevron :
+// des morceaux comme « <<script>x<</script>/script> » ne peuvent pas se recoller
+// en balise après le premier nettoyage.
+export function stripTitleTags(title: string): string {
+  return title.replace(/<[^<>]*>/g, '').replace(/[<>]/g, '').trim()
 }
 
 // Droit de modérer le contenu d'un fil (permission moderate_content dans la
