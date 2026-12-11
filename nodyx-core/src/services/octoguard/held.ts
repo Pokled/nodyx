@@ -308,7 +308,7 @@ function tellAuthor(h: HeldRow, outcome: 'approved' | 'refused' | 'expired', pub
     user_id:   h.author_id,
     type:      outcome === 'approved' ? 'held_approved' : 'held_refused',
     thread_id: (h.kind === 'thread' || h.kind === 'creation') && outcome === 'approved' ? publishedId : h.thread_id,
-    meta:      { kind: h.kind, excerpt: h.payload.content.slice(0, 2000).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120), expired: outcome === 'expired' },
+    meta:      { kind: h.kind, excerpt: h.payload.content.slice(0, 2000).replace(/<[^<>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120), expired: outcome === 'expired' },
   }).then(async () => {
     const count = await NotificationModel.getUnreadCount(h.author_id).catch(() => 0)
     io?.to(`user:${h.author_id}`).emit('notification:new', { unreadCount: count })

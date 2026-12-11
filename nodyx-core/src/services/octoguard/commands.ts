@@ -30,7 +30,7 @@ const CMD_RE = /^!([a-z0-9_-]{1,64})(?:\s|$)/i
  */
 export function extractCommand(content: string): string | null {
   // Strip HTML balises pour détecter "<p>!cmd</p>" comme commande
-  const plain = content.replace(/<[^>]+>/g, '').trim()
+  const plain = content.replace(/<[^<>]+>/g, '').trim()
   const m = plain.match(CMD_RE)
   return m ? m[1].toLowerCase() : null
 }

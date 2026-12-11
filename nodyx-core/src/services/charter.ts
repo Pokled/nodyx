@@ -90,7 +90,7 @@ export function decideSign(i: SignInput, c: SignContext): SignDecision {
   return { ok: true }
 }
 
-const stripTags = (h: string) => h.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim()
+const stripTags = (h: string) => h.replace(/<[^<>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim()
 
 /** Les titres de section (les « règles ») d'une charte, dans l'ordre. HTML déjà nettoyé. */
 export function sectionTitles(html: string): string[] {

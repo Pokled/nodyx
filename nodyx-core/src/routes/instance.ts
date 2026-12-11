@@ -47,7 +47,7 @@ function loadEsyKey(): Record<string, unknown> | null {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function extractExcerpt(html: string, maxLen = 160): string {
-  const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+  const text = html.replace(/<[^<>]+>/g, ' ').replace(/\s+/g, ' ').trim()
   if (text.length <= maxLen) return text
   return text.slice(0, maxLen).trimEnd() + '…'
 }
@@ -377,7 +377,7 @@ export default async function instanceRoutes(app: FastifyInstance) {
 
     // Extraction cover image + excerpt depuis le HTML du 1er post
     const IMG_RE = /<img[^>]+src=["']([^"']+)["']/i
-    const TAG_RE = /<[^>]+>/g
+    const TAG_RE = /<[^<>]+>/g
     const WHITESPACE_RE = /\s+/g
     function stripHtml(html: string): string {
       return html

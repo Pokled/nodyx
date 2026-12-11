@@ -173,7 +173,7 @@ export type Matcher = (
 
 /** Strip basique des balises HTML pour les matchers qui veulent du texte brut. */
 function stripHtml(s: string): string {
-  return s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+  return s.replace(/<[^<>]+>/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
 /** Coupe un extrait pour le log (évite de logger 10 KB). */
