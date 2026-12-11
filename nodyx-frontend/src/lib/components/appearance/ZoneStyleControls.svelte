@@ -77,6 +77,12 @@
 		{ id: 'mono'    as const,    label: tFn('zone.font_mono') },
 	])
 
+	const surfaceModes = $derived([
+		{ id: 'both'  as const, label: tFn('zone.surface_mode_both') },
+		{ id: 'dark'  as const, label: tFn('zone.surface_mode_dark') },
+		{ id: 'light' as const, label: tFn('zone.surface_mode_light') },
+	])
+
 	type RangeKey = 'opacity' | 'blur' | 'radius' | 'shadow' | 'border_width'
 	// Le flou de ce qui est derrière n'existe plus que sur la barre du haut (app.css,
 	// .nx-plate--glass, 19/11/2026) : ailleurs le curseur ne ferait rien, on ne le montre pas.
@@ -109,8 +115,22 @@
 				<input type="color" value={z.surface ?? inherited.surface} aria-label={tFn('zone.surface')} oninput={(e) => set({ surface: hex(e) }, true)} />
 			</label>
 			<span class="zs-name">{tFn('zone.surface')}<small>{tFn('zone.surface_help')}</small></span>
-			{@render reset(['surface'])}
+			{@render reset(['surface', 'surface_mode'])}
 		</div>
+		{#if z.surface}
+			<!-- Un fond très sombre choisi pour le mode sombre rendait des titres
+			     illisibles en clair : on peut le réserver à un mode. -->
+			<div class="zs-mode" role="group" aria-label={tFn('zone.surface_mode')}>
+				<span class="zs-name">{tFn('zone.surface_mode')}<small>{tFn('zone.surface_mode_help')}</small></span>
+				<div class="zs-mode-opts">
+					{#each surfaceModes as m (m.id)}
+						{@const on = (z.surface_mode ?? 'both') === m.id}
+						<button type="button" class="zs-font" class:on aria-pressed={on}
+						        onclick={() => set({ surface_mode: m.id === 'both' ? undefined : m.id })}>{m.label}</button>
+					{/each}
+				</div>
+			</div>
+		{/if}
 		<div class="zs-row">
 			<label class="zs-sw" style="background: {z.accent ?? inherited.accent}">
 				<input type="color" value={z.accent ?? inherited.accent} aria-label={tFn('zone.accent')} oninput={(e) => set({ accent: hex(e) }, true)} />
@@ -247,6 +267,9 @@
 	.zs-btn:disabled { opacity: .4; cursor: default; }
 	.zs-btn:focus-visible, .zs-btn:focus-within { outline: 2px solid var(--zs); outline-offset: 2px; }
 
+	.zs-mode { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 8px 48px; }
+	.zs-mode-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+	.zs-mode-opts .zs-font { font-size: 12px; padding: 7px 4px; color: #d1d5db; }
 	.zs-fonts { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
 	.zs-font {
 		display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 10px; cursor: pointer;
