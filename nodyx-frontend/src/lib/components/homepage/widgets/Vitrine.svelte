@@ -129,7 +129,8 @@
 		background: var(--nx-surface, var(--nc)); color: var(--nt);
 		border: var(--nbw, 1px) solid var(--nborder); transition: border-color .15s, background-color .15s;
 	}
-	.vt-mosaic--boutons .vt-tile img { position: static; grid-column: 1; height: 100%; min-height: 0; }
+	/* L'image couvre la première colonne sans compter dans la hauteur : c'est la rangée qui décide */
+	.vt-mosaic--boutons .vt-tile img { inset: 0 auto 0 0; width: max(64px, 26%); height: 100%; }
 	.vt-mosaic--boutons .vt-cap {
 		position: static; grid-column: 2; padding: 6px 4px 6px 14px; background: none;
 		display: flex; flex-direction: column; gap: 2px; min-width: 0;
@@ -184,7 +185,6 @@
 	@media (max-width: 1023px) {
 		.vt-c:has(.vt--boutons), .vt--boutons { height: auto; }
 		.vt-mosaic.vt-mosaic--boutons { grid-auto-rows: minmax(64px, auto); height: auto; }
-		.vt-mosaic--boutons .vt-tile img { min-height: 64px; }
 		.vt-mosaic--boutons .vt-name, .vt-mosaic--boutons .vt-kicker { white-space: normal; }
 	}
 	@media (prefers-reduced-motion: reduce) {
