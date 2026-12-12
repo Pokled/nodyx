@@ -7,7 +7,8 @@
 	import type { LayoutData } from './$types';
 	import { page } from '$app/state';
 	import { browser } from '$app/env';
-	import { goto, beforeNavigate } from '$app/navigation';
+	import { goto, beforeNavigate, afterNavigate } from '$app/navigation';
+	import { decisionDefilement, clePosition } from '$lib/mainScroll';
 	import { initSocket, unreadCountStore, chatMentionStore, dmUnreadStore, onlineMembersStore, liveMembersStore, getSocket } from '$lib/socket';
 	import StreamerNotifListener from '$lib/components/streamer/StreamerNotifListener.svelte';
 	import { tryAutoConnect } from '$lib/socket';
@@ -366,6 +367,45 @@
 			window.location.href = nav.to.url.href;
 		}
 	});
+
+	// Sur grand écran, c'est <main> qui défile, pas la fenêtre : SvelteKit ne le remet
+	// pas en haut, et une page ouverte depuis le bas d'une autre s'ouvrait au milieu.
+	// On garde la position de chaque page quittée (pour « Précédent ») et on décide à
+	// l'arrivée : en haut, position retrouvée, ou rien (ancre, onglet de la même page).
+	const positionsMain = new Map<string, number>();
+	beforeNavigate((nav) => {
+		if (!mainEl || !nav.from) return;
+		const cle = clePosition(nav.from.url);
+		positionsMain.delete(cle);
+		positionsMain.set(cle, mainEl.scrollTop);
+		if (positionsMain.size > 50) positionsMain.delete(positionsMain.keys().next().value!);
+	});
+	afterNavigate((nav) => {
+		if (!mainEl) return;
+		const decision = decisionDefilement(nav);
+		if (decision === 'top') mainEl.scrollTop = 0;
+		else if (decision === 'restore' && nav.to) {
+			const y = positionsMain.get(clePosition(nav.to.url));
+			if (y !== undefined) retrouverPosition(mainEl, y);
+		}
+	});
+	// Une page peut finir de se remplir après coup (listes chargées par le navigateur) :
+	// on réapplique la position tant qu'elle n'est pas atteinte, une seconde au plus,
+	// et on lâche dès que la personne fait défiler elle-même.
+	function retrouverPosition(el: HTMLElement, y: number) {
+		const fin = performance.now() + 1000;
+		let lache = false;
+		const stop = () => { lache = true; };
+		el.addEventListener('wheel', stop, { once: true, passive: true });
+		el.addEventListener('touchstart', stop, { once: true, passive: true });
+		const pas = () => {
+			if (lache) return;
+			el.scrollTop = y;
+			if (Math.abs(el.scrollTop - y) > 1 && performance.now() < fin) requestAnimationFrame(pas);
+			else { el.removeEventListener('wheel', stop); el.removeEventListener('touchstart', stop); }
+		};
+		requestAnimationFrame(pas);
+	}
 
 	// All community members (for offline section in presence sidebar)
 	let allMembers = $state<{ user_id: string; username: string; avatar: string | null }[]>([])
