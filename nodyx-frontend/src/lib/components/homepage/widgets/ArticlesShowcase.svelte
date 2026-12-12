@@ -567,7 +567,15 @@
 	/* ─── GRID ─────────────────────────────────────────────────────────────── */
 	.as-grid { display: grid; gap: .75rem; grid-template-columns: repeat(var(--cols), 1fr); }
 	@media (max-width: 899px) { .as-grid { grid-template-columns: repeat(2, 1fr); } }
-	@media (max-width: 499px) { .as-grid { grid-template-columns: 1fr; } }
+	/* Téléphone : deux cartes de front, compactes (titre et date), au lieu d'une longue colonne
+	   de grandes cartes (12/12, Wildlands : quatre nouvelles faisaient défiler tout un écran) */
+	@media (max-width: 499px) {
+		.as-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+		.as-grid .as-card-body { padding: .5rem .625rem .625rem; }
+		.as-grid .as-card-title { font-size: 13px; line-height: 1.3; }
+		.as-grid .as-card-excerpt, .as-grid .as-cta { display: none; }
+		.as-grid .as-cat-badge { font-size: 9px; }
+	}
 
 	/* ─── HORIZONTAL ───────────────────────────────────────────────────────── */
 	.as-horizontal { display: flex; flex-direction: column; gap: .5rem; }

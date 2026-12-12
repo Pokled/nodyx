@@ -148,8 +148,14 @@
 	@container (max-width: 760px) {
 		.rv-doors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	}
-	@container (max-width: 380px) {
-		.rv-doors { grid-template-columns: minmax(0, 1fr); }
+	/* Téléphone : toujours deux portes de front, l'icône au-dessus du nom, sans la phrase */
+	@container (max-width: 480px) {
+		.rv-doors { gap: 8px; }
+		.rv-door { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+		.rv-ico { grid-row: auto; width: 34px; height: 34px; margin-bottom: 4px; }
+		.rv-desc { display: none; }
+		.rv-live { margin-top: 6px; padding-top: 6px; }
+		.rv-btn { width: 100%; justify-content: center; }
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.rv-door { transition: none; }
