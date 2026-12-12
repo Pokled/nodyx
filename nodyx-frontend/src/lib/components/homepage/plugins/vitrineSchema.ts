@@ -38,6 +38,8 @@ export const VITRINE_SCHEMA: FieldSchema[] = [
 			// En gros boutons (12/12, Wildlands) : une liste de boutons larges, image à gauche, nom
 			// et petite phrase à droite. Fait pour une colonne étroite à côté d'un carrousel.
 			{ value: 'boutons', label: `${K}disp_boutons`, sketch: [r(0, 0, 22, 12, 'accent'), r(25, 3, 50, 6, 'ink'), r(0, 15, 22, 12, 'soft'), r(25, 18, 44, 6, 'ink'), r(0, 30, 22, 12, 'soft'), r(25, 33, 48, 6, 'ink'), r(0, 45, 22, 11, 'soft'), r(25, 47, 40, 6, 'ink')] },
+			// En signature (12/12) : un logo entier et petit, puis deux lignes et un lien. Pour un bas de page.
+			{ value: 'signature', label: `${K}disp_signature`, sketch: [r(0, 10, 30, 36, 'accent'), r(36, 16, 44, 7, 'ink'), r(36, 28, 60, 4, 'soft'), r(36, 36, 22, 7, 'accent')] },
 		],
 	},
 	{ key: 'badge', type: 'text', label: `${K}img1_badge`, hint: `${K}badge_hint`, example: `${K}img1_badge_ph` },

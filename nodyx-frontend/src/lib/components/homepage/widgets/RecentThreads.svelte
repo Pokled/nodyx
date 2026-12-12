@@ -199,28 +199,32 @@
 	}
 
 	/* ── Heading ────────────────────────────────────────────────────────────── */
+	/* Le titre du bloc : le même que celui des autres blocs de l'accueil (une barre de la couleur
+	   du site, un titre net). Avant le 12/12 : de petites capitales centrées entre deux traits,
+	   seul titre de la page à ne pas ressembler aux autres. */
 	.rt-heading {
 		display: flex;
 		align-items: center;
 		gap: .75rem;
 		margin-bottom: 1rem;
-		padding: 0 1rem;
+		padding: 0 .5rem;
 	}
 	.rt-heading-line {
-		flex: 1;
-		height: 1px;
-		background: linear-gradient(to right, rgb(var(--np-rgb, 167 139 250) / .3), transparent);
+		flex: none;
+		width: 4px;
+		height: 22px;
+		background: var(--np, #a78bfa);
 	}
-	.rt-heading-line--r {
-		background: linear-gradient(to left, rgb(var(--np-rgb, 167 139 250) / .3), transparent);
-	}
+	.rt-heading-line--r { display: none; }
 	.rt-heading-text {
-		font-size: 10px;
-		font-weight: 800;
-		text-transform: uppercase;
-		letter-spacing: .2em;
-		color: var(--np, #a78bfa);
+		font-family: var(--nfont, inherit);
+		font-size: 1.25rem;
+		font-weight: var(--nfwh, 800);
+		letter-spacing: -.01em;
+		color: var(--nt, #fff);
 		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	/* ── Loading skeletons ──────────────────────────────────────────────────── */

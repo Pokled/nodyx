@@ -60,20 +60,50 @@
 		background: var(--nc); clip-path: var(--clip);
 	}
 	.af--moyenne .af-img { aspect-ratio: 21 / 9; max-height: min(56vh, 520px); }
-	/* Le bandeau : une bannière basse comme sur les sites d'autrefois. L'image garde ses
-	   proportions (rien de rogné tant qu'elle tient), 340 px au plus, et son bas se fond
-	   dans le fond du site au lieu de s'arrêter net. */
-	.af--bandeau .af-img { aspect-ratio: auto; max-height: none; clip-path: none; background: none; }
+	/* Le bandeau : une bannière basse comme sur les sites d'autrefois, dans un cadre net. L'image
+	   garde ses proportions (340 px au plus), les coins sont arrondis, un voile très léger en bas
+	   la pose sur la page. Au survol, l'image avance d'un rien et un reflet de lumière la traverse
+	   (une fois, rien du tout pour qui demande moins d'animations). Révisé le 12/12 : le fondu
+	   vers le fond laissait une arête nette sur le bloc suivant. */
+	.af--bandeau .af-img {
+		aspect-ratio: auto; max-height: none; clip-path: none; background: var(--nc);
+		border-radius: var(--nx-r-carte, 12px);
+		box-shadow: 0 20px 44px -28px rgb(0 0 0 / .8);
+		isolation: isolate;
+	}
 	.af--bandeau .af-img img {
 		position: static; display: block; height: auto; max-height: 340px;
-		-webkit-mask-image: linear-gradient(#000 72%, transparent);
-		mask-image: linear-gradient(#000 72%, transparent);
+		transition: transform 1.6s var(--ease-out-soft, cubic-bezier(.2, .7, .2, 1));
+		/* Apparition en fondu seulement : une animation qui garde la main sur « transform »
+		   empêcherait l'image d'avancer au survol */
+		animation-name: af-apparait;
 	}
-	.af--bandeau .af-img::after { content: none; }
+	@keyframes af-apparait { from { opacity: .35; } to { opacity: 1; } }
+	/* Un liseré clair et un voile en bas, au-dessus de l'image : le cadre, pas un fondu */
+	.af--bandeau .af-img::after {
+		content: ''; inset: 0; height: auto; border-radius: inherit;
+		background: linear-gradient(transparent 62%, rgb(0 0 0 / .32));
+		box-shadow: inset 0 0 0 1px rgb(255 255 255 / .09), inset 0 -1px 0 rgb(255 255 255 / .05);
+	}
+	/* Le reflet : une bande de lumière inclinée, hors champ au repos */
+	.af--bandeau .af-img::before {
+		content: ''; position: absolute; z-index: 1; inset: -20% auto -20% 0; width: 32%;
+		background: linear-gradient(100deg, transparent, rgb(255 255 255 / .16) 45%, rgb(255 255 255 / .05) 60%, transparent);
+		transform: translateX(-140%) skewX(-12deg); pointer-events: none;
+	}
+	.af--bandeau:hover .af-img img { transform: scale(1.025); }
+	.af--bandeau:hover .af-img::before { transform: translateX(420%) skewX(-12deg); transition: transform 1.4s cubic-bezier(.3, .6, .2, 1); }
+	/* L'étiquette du bandeau : une pastille sombre et vitrée, un point de la couleur du site */
+	.af--bandeau .af-badge {
+		z-index: 2; display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px 5px 9px;
+		background: rgb(12 10 22 / .62); color: #fff; backdrop-filter: blur(6px);
+		border: 1px solid rgb(255 255 255 / .14); border-radius: 999px;
+		font-size: .75rem; font-weight: 600; letter-spacing: .01em;
+	}
+	.af--bandeau .af-badge::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--np); box-shadow: 0 0 0 3px rgb(var(--np-rgb, 240 180 40) / .25); }
 	.af--bandeau { padding-bottom: 0; }
 	/* Un bandeau est trop bas pour qu'un panneau morde dessus : le texte passe dessous */
 	.af--bandeau .af-panel { margin-top: 12px; }
-	.af--bandeau.af--solo { margin-bottom: -6px; }
 	.af-img img {
 		position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
 		animation: af-pose 1.8s var(--ease-out-soft, cubic-bezier(.2, .7, .2, 1)) both;
@@ -123,7 +153,7 @@
 	   un logo dessiné reste lisible), puis le panneau dessous, sans chevauchement */
 	@container (max-width: 560px) {
 		.af--moyenne .af-img { aspect-ratio: 16 / 9; }
-		.af--bandeau .af-badge { bottom: auto; top: 8px; left: 8px; }
+		.af--bandeau .af-badge { bottom: auto; top: 8px; left: 8px; font-size: .6875rem; padding: 3px 9px 3px 7px; }
 		/* L'étiquette descend en bas de l'image : en haut, elle couvrirait un logo devenu petit */
 		.af-badge { top: auto; bottom: 32px; left: 10px; font-size: .75rem; }
 		.af-panel { width: 100%; margin: -24px 0 0; padding: 20px 16px 22px; }
@@ -131,5 +161,8 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.af-img img { animation: none; }
+		.af--bandeau .af-img img, .af--bandeau .af-img::before { transition: none; }
+		.af--bandeau:hover .af-img img { transform: none; }
+		.af--bandeau .af-img::before { display: none; }
 	}
 </style>

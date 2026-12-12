@@ -4,6 +4,7 @@
 	// avec l'état chargé par la page (instance.now), rafraîchi toutes les 30 s onglet visible,
 	// comme « En ce moment ». Couleurs, police et coins : ceux de la grille (--np, --nt…).
 	import { t } from '$lib/i18n'
+	import { pauseOffscreen } from '$lib/actions/pauseOffscreen'
 	import { nowOf, NOW_REFRESH_MS, type InstanceNow } from '$lib/homepage/now'
 	import { rdvDoors, doorLive, DOOR_HREF, K, type Door } from '../plugins/rendezVousSchema'
 
@@ -54,7 +55,7 @@
 	</svg>
 {/snippet}
 
-<section class="rv-c">
+<section class="rv-c" use:pauseOffscreen>
 	<div class="rv">
 		<div class="rv-head">
 			<div class="rv-intro">
@@ -100,11 +101,19 @@
 		--cut: var(--nx-coupe, 0px);
 		--clip: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
 		display: flex; flex-direction: column; gap: 18px; color: var(--nt);
+		/* Un panneau légèrement teinté de la couleur du site : c'est la vitrine de la communauté */
+		position: relative; overflow: hidden; padding: 24px;
+		background:
+			radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--np) 14%, transparent), transparent 55%),
+			var(--nx-surface, var(--nc));
+		border: var(--nbw, 1px) solid var(--nborder); border-radius: var(--nx-r-carte, 12px);
 	}
 	.rv-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; }
 	.rv-intro { max-width: 60ch; }
-	.rv-h { margin: 0 0 6px; font-size: clamp(1.4rem, 3cqi, 1.9rem); line-height: 1.15; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; }
-	.rv-p { margin: 0; font-size: .975rem; line-height: 1.55; color: var(--ntm); }
+	/* Le même titre que les autres blocs de l'accueil : une barre de couleur, un titre net */
+	.rv-h { display: flex; align-items: center; gap: .75rem; margin: 0 0 6px; font-size: 1.25rem; line-height: 1.2; font-weight: var(--nfwh, 800); letter-spacing: -.01em; }
+	.rv-h::before { content: ''; flex: none; width: 4px; height: 22px; background: var(--np); }
+	.rv-p { margin: 0 0 0 calc(4px + .75rem); font-size: .9375rem; line-height: 1.55; color: var(--ntm); }
 	.rv-join { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 	.rv-btn {
 		display: inline-flex; align-items: center; min-height: 44px; padding: 0 22px;
@@ -120,18 +129,25 @@
 	/* Les portes : quatre de front sur un écran large, deux sur un téléphone */
 	.rv-doors { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 10px; }
 	.rv-door {
-		display: grid; grid-template-columns: 40px minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 12px; row-gap: 3px;
-		padding: 14px 14px 12px; text-decoration: none; color: var(--nt);
-		background: var(--nx-surface, var(--nc)); border: var(--nbw, 1px) solid var(--nborder);
-		border-radius: var(--nr, 0px); clip-path: var(--clip); transition: border-color .15s, transform .15s;
+		/* L'icône au-dessus, le nom et la phrase sur toute la largeur de la carte */
+		display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; row-gap: 4px;
+		padding: 16px 16px 12px; text-decoration: none; color: var(--nt);
+		border: var(--nbw, 1px) solid var(--nborder);
+		border-radius: var(--nx-r-carte, 10px); transition: border-color .2s, transform .2s var(--ease-out-soft, ease), box-shadow .2s;
+		background: color-mix(in srgb, var(--nx-surface, var(--nc)) 70%, var(--nb, #000));
 	}
-	.rv-door:hover { border-color: var(--np); transform: translateY(-2px); }
+	.rv-door:hover {
+		border-color: color-mix(in srgb, var(--np) 70%, transparent); transform: translateY(-2px);
+		box-shadow: 0 14px 28px -20px rgb(0 0 0 / .9), 0 0 0 1px color-mix(in srgb, var(--np) 22%, transparent);
+	}
+	.rv-door:hover .rv-ico { background: var(--np); color: var(--nx-on-accent, #fff); }
+	.rv-ico { transition: background-color .2s, color .2s; }
 	.rv-ico {
-		grid-row: 1 / 3; width: 40px; height: 40px; display: grid; place-items: center;
+		width: 40px; height: 40px; margin-bottom: 8px; display: grid; place-items: center;
 		color: var(--np); background: rgb(var(--np-rgb, 120 90 200) / .14); border-radius: var(--nx-r-controle, 6px);
 	}
 	.rv-ico svg { width: 22px; height: 22px; }
-	.rv-name { font-weight: 700; font-size: 1rem; line-height: 1.25; align-self: end; }
+	.rv-name { font-weight: 700; font-size: 1rem; line-height: 1.25; }
 	.rv-desc { font-size: .8125rem; line-height: 1.4; color: var(--ntm); }
 	.rv-live {
 		grid-column: 1 / -1; margin-top: 8px; padding-top: 8px; border-top: var(--nbw, 1px) solid var(--nborder);
@@ -139,7 +155,9 @@
 	}
 	.rv-live--on { color: var(--nt); font-weight: 600; }
 	.rv-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ntm); opacity: .5; }
-	.rv-dot--live { background: #3ecf72; opacity: 1; box-shadow: 0 0 0 3px rgb(62 207 114 / .2); }
+	.rv-dot--live { background: #3ecf72; opacity: 1; box-shadow: 0 0 0 3px rgb(62 207 114 / .2); animation: rv-respire 2.4s ease-in-out infinite; }
+	@keyframes rv-respire { 50% { box-shadow: 0 0 0 6px rgb(62 207 114 / .05); } }
+	:global([data-nx-paused]) .rv-dot--live { animation-play-state: paused; }
 
 	.rv-nodyx { margin: 0; font-size: .8125rem; line-height: 1.5; color: var(--ntm); }
 	.rv-nodyx a { color: var(--np); font-weight: 600; text-decoration: none; }
@@ -150,15 +168,18 @@
 	}
 	/* Téléphone : toujours deux portes de front, l'icône au-dessus du nom, sans la phrase */
 	@container (max-width: 480px) {
+		.rv { padding: 16px; }
+		.rv-p { margin-left: 0; }
 		.rv-doors { gap: 8px; }
-		.rv-door { grid-template-columns: minmax(0, 1fr); padding: 12px; }
-		.rv-ico { grid-row: auto; width: 34px; height: 34px; margin-bottom: 4px; }
+		.rv-door { padding: 12px; }
+		.rv-ico { width: 34px; height: 34px; margin-bottom: 4px; }
 		.rv-desc { display: none; }
 		.rv-live { margin-top: 6px; padding-top: 6px; }
 		.rv-btn { width: 100%; justify-content: center; }
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.rv-door { transition: none; }
+		.rv-dot--live { animation: none; }
 		.rv-door:hover { transform: none; }
 	}
 </style>
