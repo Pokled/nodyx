@@ -53,6 +53,10 @@ export const SHELL_ZONES = ['rail', 'sidebar', 'header', 'members', 'sheet'] as 
 export const ZoneStyleSchema = z.object({
   accent:       Hex.optional(),
   surface:      Hex.optional(),
+  // Dans quel mode le fond s'applique. Absent = les deux (ambiances déjà
+  // publiées). Dans l'autre mode, la zone reprend le fond de l'ambiance : un
+  // violet profond choisi pour le sombre ne s'impose plus en clair.
+  surface_mode: z.enum(['both', 'dark', 'light']).optional(),
   opacity:      Int(0, 100).optional(),
   blur:         Int(0, 40).optional(),
   border_color: Hex.optional(),
@@ -135,8 +139,12 @@ export function normalizeShellTheme(v: ShellTheme): ShellTheme {
 function normalizeZones(zones: ShellTheme['zones']): ShellTheme['zones'] | undefined {
   if (!zones) return undefined
   const out: Record<string, ZoneStyle> = {}
-  for (const [k, z] of Object.entries(zones)) {
-    if (!z || Object.keys(z).length === 0) continue
+  for (const [k, zRaw] of Object.entries(zones)) {
+    if (!zRaw) continue
+    // Le mode du fond n'a de sens qu'avec un fond, et « les deux » est l'absence.
+    const { surface_mode, ...rest } = zRaw
+    const z: ZoneStyle = rest.surface && surface_mode && surface_mode !== 'both' ? { ...rest, surface_mode } : rest
+    if (Object.keys(z).length === 0) continue
     out[k] = {
       ...z,
       ...(z.accent ? { accent: z.accent.toLowerCase() } : {}),

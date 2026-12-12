@@ -153,6 +153,23 @@ describe('styles par zone (partie 3)', () => {
     expect(n.zones?.rail?.accent).toBe('#00ff00')
   })
 
+  it('fond réservé à un mode : accepté et gardé ; « both » ou sans fond : retiré', () => {
+    const r = ShellThemeSchema.safeParse({ ...VALID, zones: {
+      sheet:   { surface: '#1F1138', surface_mode: 'dark' },
+      rail:    { surface: '#F4ECFF', surface_mode: 'light' },
+      header:  { surface: '#123456', surface_mode: 'both' },
+      members: { accent: '#F5B234', surface_mode: 'dark' },
+      sidebar: { surface_mode: 'dark' },
+    } })
+    expect(r.success).toBe(true)
+    const n = normalizeShellTheme(r.data!)
+    expect(n.zones?.sheet).toEqual({ surface: '#1f1138', surface_mode: 'dark' })
+    expect(n.zones?.rail?.surface_mode).toBe('light')
+    expect(n.zones?.header).toEqual({ surface: '#123456' })
+    expect(n.zones?.members).toEqual({ accent: '#f5b234' })
+    expect(n.zones?.sidebar).toBeUndefined()
+  })
+
   it('une zone vide disparaît : elle suit l’ambiance', () => {
     const n = normalizeShellTheme({ ...VALID, zones: { header: {} } } as any)
     expect(n.zones).toBeUndefined()
@@ -167,6 +184,7 @@ describe('styles par zone (partie 3)', () => {
     ['bordure trop épaisse',       { sidebar: { border_width: 20 } }],
     ['arrondi démesuré',           { sidebar: { radius: 999 } }],
     ['police inconnue',            { sidebar: { font: 'Comic Sans' } }],
+    ['mode de fond inconnu',       { sidebar: { surface: '#000000', surface_mode: 'sometimes' } }],
     ['image javascript:',          { sidebar: { image: { url: 'javascript:alert(1)', x: 50, y: 50, zoom: 100, veil: 0 } } }],
     ['image data:',                { sidebar: { image: { url: 'data:image/png;base64,AA', x: 50, y: 50, zoom: 100, veil: 0 } } }],
     ['image sans recadrage',       { sidebar: { image: { url: '/uploads/a.png' } } }],

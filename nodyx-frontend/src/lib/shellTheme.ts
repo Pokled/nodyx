@@ -59,6 +59,8 @@ export type ShellZone = typeof SHELL_ZONES[number]
 export interface ZoneStyle {
 	accent?: string
 	surface?: string
+	/** Mode où le fond s'applique ; absent = les deux. Ailleurs : fond de l'ambiance. */
+	surface_mode?: 'both' | 'dark' | 'light'
 	opacity?: number        // 0..100 : opacité du panneau
 	blur?: number           // 0..40 px : flou de ce qui est derrière
 	border_color?: string
@@ -400,6 +402,11 @@ const ZONE_FONTS: Record<NonNullable<ZoneStyle['font']>, string> = {
 	mono:    "ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace",
 }
 
+/** Le fond posé sur une zone vaut-il dans ce mode ? Absent ou « both » = oui. */
+export function zoneSurfaceApplies(z: ZoneStyle, dark: boolean): boolean {
+	return !z.surface_mode || z.surface_mode === 'both' || z.surface_mode === (dark ? 'dark' : 'light')
+}
+
 /**
  * Variables d'UNE zone, en surcharge de l'ambiance, pour un mode donné.
  * Seuls les réglages présents sont émis : le reste s'hérite de l'ambiance.
@@ -411,8 +418,10 @@ const ZONE_FONTS: Record<NonNullable<ZoneStyle['font']>, string> = {
  * devenir illisible, quel que soit le réglage.
  */
 export function deriveZoneVars(theme: ShellTheme, zone: ShellZone, dark: boolean): ShellVars {
-	const z = theme.zones?.[zone]
-	if (!z) return {}
+	const zRaw = theme.zones?.[zone]
+	if (!zRaw) return {}
+	// Fond réservé à l'autre mode : la zone fait comme s'il n'était pas posé.
+	const z: ZoneStyle = zoneSurfaceApplies(zRaw, dark) ? zRaw : { ...zRaw, surface: undefined }
 	const base = deriveShellVars(theme, dark)
 	const out: ShellVars = {}
 	const rgb = (hex: string) => hexToRgb(hex).map(v => Math.round(v * 255)).join(' ')

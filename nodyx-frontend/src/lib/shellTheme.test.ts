@@ -236,6 +236,39 @@ describe('styles par zone (partie 3)', () => {
 		expect(v['--nx-sheet-bg']).toBe('rgb(26 16 51 / 1)')
 	})
 
+	it('fond réservé au sombre : appliqué en sombre, absent en clair (textes de l’ambiance)', async () => {
+		const { deriveZoneVars } = await import('./shellTheme')
+		const t = theme({ zones: { sheet: { surface: '#1f1138', surface_mode: 'dark', accent: '#f5b234' } } })
+		const sombre = deriveZoneVars(t, 'sheet', true)
+		expect(sombre['--nx-surface']).toBe('#1f1138')
+		expect(sombre['--nx-sheet-bg']).toBe('rgb(31 17 56 / 1)')
+		const clair = deriveZoneVars(t, 'sheet', false)
+		expect(clair['--nx-surface']).toBeUndefined()
+		expect(clair['--nx-sheet-bg']).toBeUndefined()
+		expect(clair['--nx-text']).toBeUndefined()
+		// L'accent reste posé, et lisible sur le fond clair hérité.
+		expect(contrast(clair['--nx-header-accent'], deriveShellVars(t, false)['--nx-surface'])).toBeGreaterThanOrEqual(4.5)
+	})
+
+	it('fond réservé au clair : l’inverse ; « both » ou absent : les deux modes', async () => {
+		const { deriveZoneVars } = await import('./shellTheme')
+		const clairSeul = theme({ zones: { rail: { surface: '#f4ecff', surface_mode: 'light' } } })
+		expect(deriveZoneVars(clairSeul, 'rail', false)['--nx-surface']).toBe('#f4ecff')
+		expect(deriveZoneVars(clairSeul, 'rail', true)).toEqual({})
+		for (const surface_mode of ['both', undefined] as const) {
+			const t = theme({ zones: { rail: { surface: '#123456', surface_mode } } })
+			expect(deriveZoneVars(t, 'rail', true)['--nx-surface']).toBe('#123456')
+			expect(deriveZoneVars(t, 'rail', false)['--nx-surface']).toBe('#123456')
+		}
+	})
+
+	it('voile d’image : pris sur le fond de l’ambiance quand le fond de zone ne vaut pas', async () => {
+		const { deriveZoneVars } = await import('./shellTheme')
+		const t = theme({ zones: { members: { surface: '#000000', surface_mode: 'dark', image: { url: '/uploads/a.png', x: 50, y: 50, zoom: 100, veil: 50 } } } })
+		expect(deriveZoneVars(t, 'members', false)['--zone-img-veil']).not.toContain('rgb(0 0 0')
+		expect(deriveZoneVars(t, 'members', true)['--zone-img-veil']).toBe('rgb(0 0 0 / 0.5)')
+	})
+
 	it('une image dont l’adresse contient des caractères piégés ne sort pas de url()', async () => {
 		const { deriveZoneVars } = await import('./shellTheme')
 		const v = deriveZoneVars(theme({ zones: { members: { image: { url: '/uploads/a") ;x:y("b.png', x: 50, y: 50, zoom: 100, veil: 0 } } } }), 'members', true)
