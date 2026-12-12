@@ -2,7 +2,7 @@
 	import type { PageData } from './$types'
 	import { t } from '$lib/i18n'
 	import WikiSommaire from '$lib/components/wiki/WikiSommaire.svelte'
-	import { buildSommaire } from '$lib/wiki/sommaire'
+	import { buildSommaire, orderCategories } from '$lib/wiki/sommaire'
 	import { WIKI_SOMMAIRE } from '$lib/wiki/instanceConfig'
 
 	const tFn = $derived($t)
@@ -14,6 +14,7 @@
 	)
 
 	// Sans catégorie ni recherche : le sommaire en grandes cases, pas la liste à plat (12/12)
+	const tabs = $derived(orderCategories(data.categories, WIKI_SOMMAIRE))
 	const sommaire = $derived(!data.activeCategory && !data.search ? buildSommaire(data.pages, data.categories, WIKI_SOMMAIRE) : null)
 
 	function formatDate(iso: string) {
@@ -70,7 +71,7 @@
 			>
 				{tFn('wiki.all_categories')}
 			</a>
-			{#each data.categories as cat}
+			{#each tabs as cat}
 				<a
 					href="/wiki?category={encodeURIComponent(cat)}"
 					class="wiki-cat {data.activeCategory === cat ? 'wiki-cat--active' : ''}"

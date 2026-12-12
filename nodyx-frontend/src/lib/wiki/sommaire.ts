@@ -92,6 +92,16 @@ export function buildSommaire(pages: SommairePage[], categories: string[], confi
 	return { cases, rest: rest.sort((a, b) => a.title.localeCompare(b.title)) }
 }
 
+/** Les onglets du wiki dans l'ordre des cases du sommaire ; les autres catégories ensuite, telles quelles. */
+export function orderCategories(categories: string[], config: SommaireCaseConfig[] | null): string[] {
+	if (!config?.length) return categories
+	const rank = new Map(config.map((c, i) => [c?.category, i] as const))
+	return categories
+		.map((c, i) => ({ c, i, r: rank.get(c) ?? config.length + i }))
+		.sort((a, b) => a.r - b.r)
+		.map(x => x.c)
+}
+
 /** Une ancienne adresse fusionnée dans une autre : la nouvelle, ou rien. */
 export function wikiRedirect(slug: string, redirects: Record<string, string>): string | null {
 	const to = Object.prototype.hasOwnProperty.call(redirects, slug) ? redirects[slug] : ''

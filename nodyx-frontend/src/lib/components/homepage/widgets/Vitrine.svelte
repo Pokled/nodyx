@@ -119,20 +119,24 @@
 
 	/* En gros boutons : une liste, l'image à gauche, le nom puis la phrase à droite, une flèche.
 	   On sait où mène chaque bouton avant de cliquer (12/12, Wildlands). */
-	.vt-mosaic.vt-mosaic--boutons { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(64px, 1fr); gap: 8px; height: 100%; }
-	.vt--boutons { padding: 0; height: 100%; }
+	.vt-c:has(.vt--boutons) { height: 100%; }
+	.vt.vt--boutons { padding: 0; height: 100%; }
+	/* Les boutons se partagent la hauteur de la rangée : à côté d'un carrousel, la colonne
+	   s'arrête pile à sa hauteur (une ligne de texte chacun sur un écran large) */
+	.vt-mosaic.vt-mosaic--boutons { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); gap: 8px; height: 100%; }
 	.vt-mosaic--boutons .vt-tile {
-		display: grid; grid-template-columns: minmax(84px, 34%) minmax(0, 1fr) 30px; align-items: center;
+		display: grid; grid-template-columns: minmax(64px, 26%) minmax(0, 1fr) 28px; align-items: center;
 		background: var(--nx-surface, var(--nc)); color: var(--nt);
 		border: var(--nbw, 1px) solid var(--nborder); transition: border-color .15s, background-color .15s;
 	}
-	.vt-mosaic--boutons .vt-tile img { position: static; grid-column: 1; height: 100%; min-height: 64px; }
+	.vt-mosaic--boutons .vt-tile img { position: static; grid-column: 1; height: 100%; min-height: 0; }
 	.vt-mosaic--boutons .vt-cap {
-		position: static; grid-column: 2; padding: 8px 4px 8px 14px; background: none;
-		display: flex; flex-direction: column; gap: 2px;
+		position: static; grid-column: 2; padding: 6px 4px 6px 14px; background: none;
+		display: flex; flex-direction: column; gap: 2px; min-width: 0;
 	}
-	.vt-mosaic--boutons .vt-name, .vt-mosaic--boutons .vt-tile:first-child .vt-name { order: 1; font-size: 1.0625rem; line-height: 1.2; color: var(--nt); }
-	.vt-mosaic--boutons .vt-kicker { order: 2; font-size: .8125rem; line-height: 1.35; color: var(--ntm); }
+	.vt-mosaic--boutons .vt-name, .vt-mosaic--boutons .vt-tile:first-child .vt-name { order: 1; font-size: 1rem; line-height: 1.2; color: var(--nt); }
+	.vt-mosaic--boutons .vt-kicker { order: 2; font-size: .8125rem; line-height: 1.3; color: var(--ntm); }
+	.vt-mosaic--boutons .vt-name, .vt-mosaic--boutons .vt-kicker { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.vt-mosaic--boutons .vt-tile::after {
 		content: ''; grid-column: 3; justify-self: center; width: 8px; height: 8px;
 		border: solid var(--ntm); border-width: 2px 2px 0 0; transform: rotate(45deg);
@@ -173,9 +177,15 @@
 		.vt-mosaic, .vt-mosaic--bande, .vt-mosaic--grande.vt-mosaic--n4, .vt-mosaic--grande.vt-mosaic--n5, .vt-mosaic--grande.vt-mosaic--n6 { grid-template-columns: repeat(2, 1fr); grid-auto-rows: 120px; }
 		.vt-mosaic--n1 { grid-template-columns: 1fr; grid-auto-rows: 200px; }
 		.vt-mosaic .vt-tile { grid-column: auto !important; }
-		.vt-mosaic.vt-mosaic--boutons { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(64px, auto); height: auto; }
-		.vt--boutons { padding: 0; }
 		.vt-mosaic--n4 .vt-tile:first-child, .vt-mosaic--n6 .vt-tile:first-child { grid-row: auto; }
+	}
+	/* Tablette et téléphone : la colonne des boutons passe sous le carrousel, elle n'a plus de
+	   hauteur à épouser. Chaque bouton prend sa hauteur, et son texte peut passer à la ligne. */
+	@media (max-width: 1023px) {
+		.vt-c:has(.vt--boutons), .vt--boutons { height: auto; }
+		.vt-mosaic.vt-mosaic--boutons { grid-auto-rows: minmax(64px, auto); height: auto; }
+		.vt-mosaic--boutons .vt-tile img { min-height: 64px; }
+		.vt-mosaic--boutons .vt-name, .vt-mosaic--boutons .vt-kicker { white-space: normal; }
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.vt-tile img { transition: none; }

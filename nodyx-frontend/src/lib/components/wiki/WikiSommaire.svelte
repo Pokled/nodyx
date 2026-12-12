@@ -20,7 +20,7 @@
 						<span class="ws-letter" aria-hidden="true">{c.title.trim().charAt(0).toUpperCase()}</span>
 					{/if}
 					<span class="ws-shade"></span>
-					<span class="ws-count">{count(c.total)}</span>
+					{#if c.total > 1}<span class="ws-count">{count(c.total)}</span>{/if}
 					<h2 class="ws-h" id="ws-h-{i}">{c.title}</h2>
 				</a>
 				<div class="ws-body">
@@ -57,7 +57,7 @@
 
 <style>
 	.ws { display: flex; flex-direction: column; gap: 28px; }
-	.ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+	.ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 14px; }
 	.ws-case {
 		display: flex; flex-direction: column; overflow: hidden;
 		background: var(--nx-surface);
@@ -69,7 +69,7 @@
 
 	/* Le haut de la case : l'image (ou une grande lettre), le nom posé dessus */
 	.ws-top {
-		position: relative; display: block; aspect-ratio: 16 / 7; overflow: hidden; text-decoration: none;
+		position: relative; display: block; aspect-ratio: 16 / 6.5; overflow: hidden; text-decoration: none;
 		background: linear-gradient(135deg, color-mix(in srgb, var(--nx-header-accent) 45%, var(--nx-surface)), color-mix(in srgb, var(--nx-header-accent) 12%, var(--nx-surface)));
 	}
 	.ws-top img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .4s ease; }
@@ -79,7 +79,7 @@
 	.ws-top:not(.ws-top--img) .ws-shade { background: linear-gradient(transparent 50%, rgb(8 6 16 / .35)); }
 	.ws-h {
 		position: absolute; left: 16px; right: 16px; bottom: 12px; margin: 0;
-		font-size: 1.45rem; font-weight: 800; line-height: 1.1; letter-spacing: -.015em; color: #fff;
+		font-size: 1.35rem; font-weight: 800; line-height: 1.1; letter-spacing: -.015em; color: #fff;
 		text-shadow: 0 2px 10px rgb(0 0 0 / .45);
 	}
 	.ws-count {
@@ -89,7 +89,7 @@
 	}
 	.ws-top:focus-visible { outline: 2px solid var(--nx-header-accent); outline-offset: -2px; }
 
-	.ws-body { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px; flex: 1; }
+	.ws-body { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; flex: 1; }
 	.ws-text { margin: 0; font-size: .875rem; line-height: 1.5; color: var(--nx-text-muted); }
 	.ws-pages { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 	.ws-pages a {

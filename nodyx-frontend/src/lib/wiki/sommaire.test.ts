@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildSommaire, wikiRedirect, categoryHref, PAGES_PAR_CASE, type SommairePage } from './sommaire'
+import { buildSommaire, wikiRedirect, categoryHref, orderCategories, PAGES_PAR_CASE, type SommairePage } from './sommaire'
 
 const p = (slug: string, category: string | null, views = 0): SommairePage => ({ slug, title: slug, category, views })
 
@@ -62,5 +62,12 @@ describe('wikiRedirect', () => {
 		expect(wikiRedirect('a', { a: 'https://ailleurs' })).toBeNull()
 		expect(wikiRedirect('a', { a: 'a' })).toBeNull()
 		expect(wikiRedirect('constructor', {})).toBeNull()
+	})
+})
+
+describe('orderCategories', () => {
+	it('range les onglets comme les cases, les autres à la suite', () => {
+		expect(orderCategories(['Bestiaire', 'Boss', 'Divers', 'Héros'], [{ category: 'Héros' }, { category: 'Bestiaire' }])).toEqual(['Héros', 'Bestiaire', 'Boss', 'Divers'])
+		expect(orderCategories(['B', 'A'], null)).toEqual(['B', 'A'])
 	})
 })
