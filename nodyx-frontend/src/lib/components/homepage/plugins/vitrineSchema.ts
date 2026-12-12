@@ -35,6 +35,9 @@ export const VITRINE_SCHEMA: FieldSchema[] = [
 			{ value: 'grande', label: `${K}disp_grande`, sketch: [r(0, 0, 44, 56, 'accent'), r(48, 0, 24, 26, 'soft'), r(76, 0, 24, 26, 'soft'), r(48, 30, 52, 26, 'soft')] },
 			{ value: 'egales', label: `${K}disp_egales`, sketch: [r(0, 0, 48, 26, 'accent'), r(52, 0, 48, 26, 'soft'), r(0, 30, 48, 26, 'soft'), r(52, 30, 48, 26, 'soft')] },
 			{ value: 'bande', label: `${K}disp_bande`, sketch: [r(0, 8, 23, 40, 'accent'), r(25.6, 8, 23, 40, 'soft'), r(51.2, 8, 23, 40, 'soft'), r(76.8, 8, 23.2, 40, 'soft')] },
+			// En gros boutons (12/12, Wildlands) : une liste de boutons larges, image à gauche, nom
+			// et petite phrase à droite. Fait pour une colonne étroite à côté d'un carrousel.
+			{ value: 'boutons', label: `${K}disp_boutons`, sketch: [r(0, 0, 22, 12, 'accent'), r(25, 3, 50, 6, 'ink'), r(0, 15, 22, 12, 'soft'), r(25, 18, 44, 6, 'ink'), r(0, 30, 22, 12, 'soft'), r(25, 33, 48, 6, 'ink'), r(0, 45, 22, 11, 'soft'), r(25, 47, 40, 6, 'ink')] },
 		],
 	},
 	{ key: 'badge', type: 'text', label: `${K}img1_badge`, hint: `${K}badge_hint`, example: `${K}img1_badge_ph` },

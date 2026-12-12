@@ -1,6 +1,9 @@
 <script lang="ts">
 	import type { PageData } from './$types'
 	import { t } from '$lib/i18n'
+	import WikiSommaire from '$lib/components/wiki/WikiSommaire.svelte'
+	import { buildSommaire } from '$lib/wiki/sommaire'
+	import { WIKI_SOMMAIRE } from '$lib/wiki/instanceConfig'
 
 	const tFn = $derived($t)
 
@@ -9,6 +12,9 @@
 	const isAdminOrMod = $derived(
 		data.user?.role === 'owner' || data.user?.role === 'admin' || data.user?.role === 'moderator'
 	)
+
+	// Sans catégorie ni recherche : le sommaire en grandes cases, pas la liste à plat (12/12)
+	const sommaire = $derived(!data.activeCategory && !data.search ? buildSommaire(data.pages, data.categories, WIKI_SOMMAIRE) : null)
 
 	function formatDate(iso: string) {
 		return new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })
@@ -90,6 +96,8 @@
 				<a href="/wiki/new" class="wiki-empty-link">{tFn('wiki.create_first')} →</a>
 			{/if}
 		</div>
+	{:else if sommaire && sommaire.cases.length}
+		<WikiSommaire {sommaire} />
 	{:else}
 		<div class="wiki-grid">
 			{#each data.pages as pg (pg.id)}

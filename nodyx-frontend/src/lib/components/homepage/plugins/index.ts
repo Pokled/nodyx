@@ -20,6 +20,7 @@ import etapes             from './etapes'
 import agenda             from './agenda'
 import now                from './now'
 import affiche            from './affiche'
+import meetup             from './meetup'
 
 export const PLUGIN_REGISTRY: Record<string, WidgetPlugin> = {
 	[heroBanner.id]:         heroBanner,
@@ -38,6 +39,7 @@ export const PLUGIN_REGISTRY: Record<string, WidgetPlugin> = {
 	[agenda.id]:             agenda,
 	[now.id]:                now,
 	[affiche.id]:            affiche,
+	[meetup.id]:             meetup,
 }
 
 // Liste ordonnée pour le catalogue admin (phases croissantes, puis alphabétique)

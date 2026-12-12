@@ -35,10 +35,10 @@ export function nowOf(raw: unknown): InstanceNow {
 	return { voice, voice_total: Math.max(count(r.voice_total), 0, ...voice.map(v => v.count)), chat }
 }
 
-/** La grille publiée a-t-elle besoin de cet état ? (le bloc, ou le chiffre « en vocal ») Sinon, la page ne le charge pas. */
+/** La grille publiée a-t-elle besoin de cet état ? (« En ce moment », « Le rendez-vous », ou le chiffre « en vocal ») Sinon, la page ne le charge pas. */
 export function layoutUsesNow(layout: unknown): boolean {
 	const s = JSON.stringify(layout ?? null)
-	return s.includes('"widget":"now"') || s.includes('"measure":"voice"')
+	return s.includes('"widget":"now"') || s.includes('"widget":"meetup"') || s.includes('"measure":"voice"')
 }
 
 /** L'adresse d'un salon du chat. */
