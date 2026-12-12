@@ -18,7 +18,11 @@
 	<div class="af-c">
 		<section class="af af--{a.hauteur}" class:af--solo={!hasText}>
 			<div class="af-img">
-				<img src={a.src} alt={a.alt} style="object-position: {pos}" loading="eager" fetchpriority="high" />
+				<!-- Sur téléphone, l'image prévue pour lui (plus haute, logo centré) si l'admin en a mis une -->
+				<picture>
+					{#if a.srcMobile}<source media="(max-width: 640px)" srcset={a.srcMobile} />{/if}
+					<img src={a.src} alt={a.alt} style="object-position: {pos}" loading="eager" fetchpriority="high" />
+				</picture>
 				{#if a.badge}<span class="af-badge">{a.badge}</span>{/if}
 			</div>
 
@@ -56,6 +60,20 @@
 		background: var(--nc); clip-path: var(--clip);
 	}
 	.af--moyenne .af-img { aspect-ratio: 21 / 9; max-height: min(56vh, 520px); }
+	/* Le bandeau : une bannière basse comme sur les sites d'autrefois. L'image garde ses
+	   proportions (rien de rogné tant qu'elle tient), 340 px au plus, et son bas se fond
+	   dans le fond du site au lieu de s'arrêter net. */
+	.af--bandeau .af-img { aspect-ratio: auto; max-height: none; clip-path: none; background: none; }
+	.af--bandeau .af-img img {
+		position: static; display: block; height: auto; max-height: 340px;
+		-webkit-mask-image: linear-gradient(#000 72%, transparent);
+		mask-image: linear-gradient(#000 72%, transparent);
+	}
+	.af--bandeau .af-img::after { content: none; }
+	.af--bandeau { padding-bottom: 0; }
+	/* Un bandeau est trop bas pour qu'un panneau morde dessus : le texte passe dessous */
+	.af--bandeau .af-panel { margin-top: 12px; }
+	.af--bandeau.af--solo { margin-bottom: -6px; }
 	.af-img img {
 		position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
 		animation: af-pose 1.8s var(--ease-out-soft, cubic-bezier(.2, .7, .2, 1)) both;
@@ -105,6 +123,7 @@
 	   un logo dessiné reste lisible), puis le panneau dessous, sans chevauchement */
 	@container (max-width: 560px) {
 		.af--moyenne .af-img { aspect-ratio: 16 / 9; }
+		.af--bandeau .af-badge { bottom: auto; top: 8px; left: 8px; }
 		/* L'étiquette descend en bas de l'image : en haut, elle couvrirait un logo devenu petit */
 		.af-badge { top: auto; bottom: 32px; left: 10px; font-size: .75rem; }
 		.af-panel { width: 100%; margin: -24px 0 0; padding: 20px 16px 22px; }

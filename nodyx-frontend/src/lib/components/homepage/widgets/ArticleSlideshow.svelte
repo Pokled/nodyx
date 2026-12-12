@@ -71,6 +71,8 @@
 	// qui demande « moins d'animations » (la barre n'y joue pas).
 	let cycle       = $state(0)
 	let slideTimer: ReturnType<typeof setInterval> | null = null
+	// Survol ou focus clavier : la barre s'arrête (CSS), et le filet ci-dessous aussi
+	let held        = $state(false)
 
 	// ── YouTube helpers ──────────────────────────────────────────────────────
 	function extractYoutubeId(url: string): string | null {
@@ -157,7 +159,7 @@
 	// Quand elle joue, sa fin arrive avant et ce délai est annulé au changement de `cycle`.
 	$effect(() => {
 		cycle
-		if (slides.length < 2 || slideTimer) return
+		if (slides.length < 2 || slideTimer || held) return
 		const t = setTimeout(slideNext, slideMs * 2)
 		return () => clearTimeout(t)
 	})
@@ -180,7 +182,9 @@
 	}
 </script>
 
-<div class="as-root" style="height: {height}" use:pauseOffscreen>
+<div class="as-root" style="height: {height}" use:pauseOffscreen
+	onmouseenter={() => (held = true)} onmouseleave={() => (held = false)}
+	onfocusin={() => (held = true)} onfocusout={() => (held = false)}>
 	{#if loading}
 		<div class="as-loading">
 			<span class="as-spinner"></span>
@@ -582,6 +586,8 @@
 		animation: as-progress 6s steps(60, end) both;
 	}
 	@keyframes as-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+	/* Pause au survol et quand on navigue au clavier dedans : on lit sans que ça défile (12/12) */
+	.as-root:hover .as-progress, .as-root:focus-within .as-progress { animation-play-state: paused; }
 	.as-arrows {
 		margin-left: auto;
 		display: flex;

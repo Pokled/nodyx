@@ -29,7 +29,7 @@ export interface CheckPlugin {
 }
 
 /** Les blocs qui lisent leurs données dans Nodyx (chiffres, sujets, agenda, salons…). */
-const DATA_WIDGETS = new Set(['stats-bar', 'recent-threads', 'agenda', 'now', 'metiers', 'articles-showcase', 'article-slideshow'])
+const DATA_WIDGETS = new Set(['stats-bar', 'recent-threads', 'agenda', 'now', 'metiers', 'articles-showcase', 'article-slideshow', 'meetup'])
 
 const K = 'hpe.check.'
 

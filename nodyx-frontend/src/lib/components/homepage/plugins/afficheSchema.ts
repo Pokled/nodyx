@@ -14,12 +14,14 @@ export const K = 'hpw.affiche.'
 /** Le point de l'image qui reste visible quand elle est rognée */
 export const FOCUS = ['haut', 'centre', 'bas'] as const
 export type Focus = typeof FOCUS[number]
-/** La hauteur de l'image */
-export const HAUTEURS = ['grande', 'moyenne'] as const
+/** La hauteur de l'image. « bandeau » : une bannière basse, l'image entière, 340 px au plus (12/12, Wildlands) */
+export const HAUTEURS = ['grande', 'moyenne', 'bandeau'] as const
 export type Hauteur = typeof HAUTEURS[number]
 
 export const AFFICHE_SCHEMA: FieldSchema[] = [
 	{ key: 'img', type: 'media', label: `${K}img`, hint: `${K}img_hint`, required: true },
+	// Facultative : sur téléphone, une image plus haute (logo centré) remplace la grande
+	{ key: 'img_mobile', type: 'media', label: `${K}img_mobile`, hint: `${K}img_mobile_hint` },
 	{ key: 'alt', type: 'text', label: `${K}alt`, hint: `${K}alt_hint`, example: `${K}alt_ph` },
 	{ key: 'badge', type: 'text', label: `${K}badge`, hint: `${K}badge_hint`, example: `${K}badge_ph` },
 	{ key: 'kicker', type: 'text', label: `${K}kicker`, example: `${K}kicker_ph` },
@@ -41,7 +43,7 @@ export const AFFICHE_SCHEMA: FieldSchema[] = [
 
 /** Ce que l'affiche montre, prêt à afficher : textes nettoyés, adresses filtrées, choix bornés. */
 export interface Affiche {
-	src: string; alt: string; badge: string; kicker: string; title: string; text: string
+	src: string; srcMobile: string; alt: string; badge: string; kicker: string; title: string; text: string
 	cta: { text: string; href: string }; cta2: { text: string; href: string }
 	focus: Focus; hauteur: Hauteur
 }
@@ -51,6 +53,7 @@ const s = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 export function afficheOf(config: Record<string, unknown>): Affiche {
 	return {
 		src: safeImg(config.img),
+		srcMobile: safeImg(config.img_mobile),
 		alt: s(config.alt),
 		badge: s(config.badge),
 		kicker: s(config.kicker),
@@ -74,7 +77,7 @@ export function afficheAnatomy(): AnatomyLine[] {
 /** Le contenu de départ : des textes d'exemple ; l'image, l'admin la choisit. */
 export function afficheStarter(t: (k: string) => string): Record<string, unknown> {
 	return {
-		img: '', alt: '', badge: '', kicker: t(`${K}kicker_ph`), title: t(`${K}title_ph`), text: t(`${K}text_ph`),
+		img: '', img_mobile: '', alt: '', badge: '', kicker: t(`${K}kicker_ph`), title: t(`${K}title_ph`), text: t(`${K}text_ph`),
 		cta_text: t(`${K}cta_text_ph`), cta_url: '/auth/register', cta2_text: '', cta2_url: '',
 		focus: 'centre', hauteur: 'grande',
 	}

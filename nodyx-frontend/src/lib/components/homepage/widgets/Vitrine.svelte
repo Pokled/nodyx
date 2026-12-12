@@ -18,8 +18,8 @@
 	const cta2 = $derived({ text: str('cta2_text'), href: safeHref(str('cta2_url')) })
 	// Un membre connecté ne voit pas « Rejoindre » : il est déjà là
 	const btns = $derived(shownButtons(cta, cta2, !!user))
-	/** Disposition des affiches : une grande et les autres autour, toutes égales, ou en bande */
-	const disp = $derived((['grande', 'egales', 'bande'] as const).find(d => d === config.disp) ?? 'grande')
+	/** Disposition des affiches : une grande et les autres autour, toutes égales, en bande, ou en gros boutons */
+	const disp = $derived((['grande', 'egales', 'bande', 'boutons'] as const).find(d => d === config.disp) ?? 'grande')
 	const tiles = $derived(((config.tiles as VitrineTile[]) ?? [])
 		.slice(0, MAX_TILES)
 		.map((x, i) => ({ src: safeImg(x?.img), kicker: (x?.kicker ?? '').trim(), name: (x?.title ?? '').trim(), href: safeHref(x?.link), badge: i === 0 ? str('badge') : '' }))
@@ -29,16 +29,19 @@
 <!-- La vitrine s'adapte à SA largeur (R5) : dans une demi-colonne ou un aperçu téléphone,
      elle s'empile comme sur un téléphone. -->
 <div class="vt-c">
-<section class="vt" class:vt--solo={tiles.length === 0}>
-	<div class="vt-text">
-		{#if title}<h1 class="vt-title">{title}</h1>{/if}
-		{#if text}<p class="vt-lead">{text}</p>{/if}
-		{#if btns.length}
-			<div class="vt-actions">
-				{#each btns as b, i (i)}<a class="vt-btn {b.main ? 'vt-btn--main' : 'vt-btn--second'}" href={b.href}>{b.text}</a>{/each}
-			</div>
-		{/if}
-	</div>
+<!-- Sans titre, texte ni bouton, les affiches prennent toute la largeur (vt--tiles) -->
+<section class="vt vt--{disp}" class:vt--solo={tiles.length === 0} class:vt--tiles={!title && !text && !btns.length}>
+	{#if title || text || btns.length || !tiles.length}
+		<div class="vt-text">
+			{#if title}<h1 class="vt-title">{title}</h1>{/if}
+			{#if text}<p class="vt-lead">{text}</p>{/if}
+			{#if btns.length}
+				<div class="vt-actions">
+					{#each btns as b, i (i)}<a class="vt-btn {b.main ? 'vt-btn--main' : 'vt-btn--second'}" href={b.href}>{b.text}</a>{/each}
+				</div>
+			{/if}
+		</div>
+	{/if}
 
 	{#if tiles.length}
 		<div class="vt-mosaic vt-mosaic--n{tiles.length} vt-mosaic--{disp}" style="--n:{tiles.length}">
@@ -73,7 +76,8 @@
 		padding: 40px 32px 32px;
 		color: var(--nt);
 	}
-	.vt--solo { grid-template-columns: minmax(0, 1fr); }
+	.vt--solo, .vt--tiles { grid-template-columns: minmax(0, 1fr); }
+	.vt--tiles { padding-top: 0; padding-bottom: 0; }
 	.vt-title {
 		margin: 0 0 14px;
 		/* Taille selon la largeur du BLOC (cqi), pas de la fenêtre */
@@ -113,6 +117,36 @@
 	/* En bande : toutes sur une ligne */
 	.vt-mosaic--bande { grid-template-columns: repeat(var(--n), 1fr); grid-auto-rows: 300px; }
 
+	/* En gros boutons : une liste, l'image à gauche, le nom puis la phrase à droite, une flèche.
+	   On sait où mène chaque bouton avant de cliquer (12/12, Wildlands). */
+	.vt-c:has(.vt--boutons) { height: 100%; }
+	.vt.vt--boutons { padding: 0; height: 100%; }
+	/* Les boutons se partagent la hauteur de la rangée : à côté d'un carrousel, la colonne
+	   s'arrête pile à sa hauteur (une ligne de texte chacun sur un écran large) */
+	.vt-mosaic.vt-mosaic--boutons { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); gap: 8px; height: 100%; }
+	.vt-mosaic--boutons .vt-tile {
+		display: grid; grid-template-columns: minmax(64px, 26%) minmax(0, 1fr) 28px; align-items: center;
+		background: var(--nx-surface, var(--nc)); color: var(--nt);
+		border: var(--nbw, 1px) solid var(--nborder); transition: border-color .15s, background-color .15s;
+	}
+	/* L'image couvre la première colonne sans compter dans la hauteur : c'est la rangée qui décide */
+	.vt-mosaic--boutons .vt-tile img { inset: 0 auto 0 0; width: max(64px, 26%); height: 100%; }
+	.vt-mosaic--boutons .vt-cap {
+		position: static; grid-column: 2; padding: 6px 4px 6px 14px; background: none;
+		display: flex; flex-direction: column; gap: 2px; min-width: 0;
+	}
+	.vt-mosaic--boutons .vt-name, .vt-mosaic--boutons .vt-tile:first-child .vt-name { order: 1; font-size: 1rem; line-height: 1.2; color: var(--nt); }
+	.vt-mosaic--boutons .vt-kicker { order: 2; font-size: .8125rem; line-height: 1.3; color: var(--ntm); }
+	.vt-mosaic--boutons .vt-name, .vt-mosaic--boutons .vt-kicker { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.vt-mosaic--boutons .vt-tile::after {
+		content: ''; grid-column: 3; justify-self: center; width: 8px; height: 8px;
+		border: solid var(--ntm); border-width: 2px 2px 0 0; transform: rotate(45deg);
+		transition: transform .15s, border-color .15s;
+	}
+	.vt-mosaic--boutons a.vt-tile:hover { border-color: var(--np); }
+	.vt-mosaic--boutons a.vt-tile:hover::after { border-color: var(--np); transform: translateX(3px) rotate(45deg); }
+	.vt-mosaic--boutons .vt-badge { top: 6px; left: 6px; font-size: .6875rem; }
+
 	.vt-tile {
 		position: relative; display: block; overflow: hidden; min-height: 0;
 		background: var(--nc); clip-path: var(--clip); color: #fff; text-decoration: none;
@@ -146,9 +180,17 @@
 		.vt-mosaic .vt-tile { grid-column: auto !important; }
 		.vt-mosaic--n4 .vt-tile:first-child, .vt-mosaic--n6 .vt-tile:first-child { grid-row: auto; }
 	}
+	/* Tablette et téléphone : la colonne des boutons passe sous le carrousel, elle n'a plus de
+	   hauteur à épouser. Chaque bouton prend sa hauteur, et son texte peut passer à la ligne. */
+	@media (max-width: 1023px) {
+		.vt-c:has(.vt--boutons), .vt--boutons { height: auto; }
+		.vt-mosaic.vt-mosaic--boutons { grid-auto-rows: minmax(64px, auto); height: auto; }
+		.vt-mosaic--boutons .vt-name, .vt-mosaic--boutons .vt-kicker { white-space: normal; }
+	}
 	@media (prefers-reduced-motion: reduce) {
 		.vt-tile img { transition: none; }
 		a.vt-tile:hover img { transform: none; }
+		.vt-mosaic--boutons .vt-tile::after { transition: none; }
 	}
 	/* Grille de la base de design : c'est la ligne qui porte la marge latérale */
 	:global(.gr-design) .vt { padding-left: 0; padding-right: 0; }
