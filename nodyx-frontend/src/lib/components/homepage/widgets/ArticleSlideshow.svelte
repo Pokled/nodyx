@@ -466,6 +466,7 @@
 		-webkit-box-orient: vertical;
 		overflow: hidden;
 		max-width: 680px;
+		text-shadow: 0 2px 14px rgb(0 0 0 / .45);
 		margin-bottom: .6rem;
 		text-shadow: 0 2px 30px rgba(0,0,0,.9);
 	}
@@ -479,7 +480,8 @@
 	/* ── Excerpt ────────────────────────────────────────────────────────────── */
 	.as-excerpt {
 		font-size: 13px;
-		color: var(--ntm, #6b7280);
+		/* Toujours posé sur le voile sombre de l'image : un blanc adouci se lit, un gris non */
+		color: rgb(255 255 255 / .8);
 		line-height: 1.6;
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
@@ -531,17 +533,21 @@
 		font-weight: 700;
 		text-transform: uppercase;
 		letter-spacing: .1em;
-		color: #fff;
+		/* Le bouton principal du site (12/12) : plein, de la couleur d'accent, comme « Inscription » */
+		color: var(--nx-on-accent, #fff);
 		text-decoration: none;
-		background: linear-gradient(135deg, rgb(var(--np-rgb) / .55), rgb(var(--na-rgb) / .25));
-		border: 1px solid rgb(var(--np-rgb) / .45);
-		transition: background .15s, border-color .15s;
+		background: var(--np);
+		border: 1px solid transparent;
+		border-radius: var(--nx-r-controle, 6px);
+		box-shadow: 0 8px 20px -10px rgb(var(--np-rgb) / .8);
+		transition: background .15s, transform .15s, box-shadow .15s;
 		white-space: nowrap;
 	}
 	.as-cta:hover {
-		background: linear-gradient(135deg, rgb(var(--np-rgb) / .75), rgb(var(--na-rgb) / .4));
-		border-color: rgb(var(--np-rgb) / .7);
+		background: var(--nx-header-accent-strong, var(--np));
+		box-shadow: 0 10px 24px -8px rgb(var(--np-rgb) / .9);
 	}
+	.as-cta:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 	.as-cta svg { width: 14px; height: 14px; transition: transform .15s; }
 	.as-cta:hover svg { transform: translateX(3px); }
 

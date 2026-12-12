@@ -422,6 +422,9 @@
 		/* Fond plein, pas de flou : recalculé à chaque image du zoom au survol */
 		background: rgba(0,0,0,.78);
 		border: 1px solid rgba(255,255,255,.1);
+		/* Une seule ligne : un nom de catégorie long ne mange plus la moitié de l'image (12/12) */
+		max-width: calc(100% - 1.25rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+		letter-spacing: .1em;
 	}
 	.as-cat-badge--hero { top: auto; bottom: 1rem; left: 1rem; padding: .35rem .75rem; background: var(--accent); border: 0; }
 	.as-cat-inline {
@@ -527,9 +530,15 @@
 		border-radius: var(--nr, 0px);
 		overflow: hidden;
 		text-decoration: none; color: inherit;
-		transition: border-color .2s;
+		transition: border-color .2s, transform .25s var(--ease-out-soft, ease), box-shadow .25s;
 	}
-	.as-card:hover { border-color: rgb(var(--np-rgb) / .4); }
+	/* Au survol, la carte se soulève d'un rien (12/12) */
+	.as-card:hover {
+		border-color: rgb(var(--np-rgb) / .45); transform: translateY(-3px);
+		box-shadow: 0 16px 30px -20px rgb(0 0 0 / .9);
+	}
+	.as-card:focus-visible { outline: 2px solid var(--np); outline-offset: 2px; }
+	@media (prefers-reduced-motion: reduce) { .as-card { transition: border-color .2s; } .as-card:hover { transform: none; } }
 
 	.as-card-cover {
 		position: relative; width: 100%;

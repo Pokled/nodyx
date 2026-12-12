@@ -7957,6 +7957,7 @@
   "hpw.vitrine.disp_egales": "All equal",
   "hpw.vitrine.disp_bande": "In a row",
   "hpw.vitrine.disp_boutons": "As big buttons (list, image on the left)",
+  "hpw.vitrine.disp_signature": "As a signature (logo and two lines, for a footer)",
   "hpe.fond": "Background",
   "hpe.fond_none": "None",
   "hpe.fond_clair": "Light",
