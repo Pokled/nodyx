@@ -186,6 +186,16 @@ export function codePrefix(env: string | undefined): string {
   return /^[A-Z]{2,5}$/.test(p) ? p : 'BUG'
 }
 
+/**
+ * Un numéro de rapport tel que le jeu le renvoie (« wl-7k3f » accepté), ou null
+ * s'il ne peut pas en être un. Sert à refuser tôt, sans requête en base.
+ */
+export function parseCode(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const c = raw.trim().toUpperCase()
+  return /^[A-Z]{2,5}-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}$/.test(c) ? c : null
+}
+
 export function newCode(prefix: string, random: (n: number) => number): string {
   let s = ''
   for (let i = 0; i < 4; i++) s += ALPHABET[random(ALPHABET.length)]

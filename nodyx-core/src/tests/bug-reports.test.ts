@@ -19,7 +19,7 @@ vi.mock('./../routes/admin', () => ({ logAction: vi.fn(async () => {}) }))
 
 import Fastify from 'fastify'
 import sharp from 'sharp'
-import { parseBugReport, logTail, sniffImage, newCode, codePrefix, likeEscape, LOG_MAX } from '../services/bugReports'
+import { parseBugReport, parseCode, logTail, sniffImage, newCode, codePrefix, likeEscape, LOG_MAX } from '../services/bugReports'
 import { bugReportsPublicPlugin } from '../routes/bugReports'
 import { bugReportsEnabled } from '../services/bugReportsGate'
 
@@ -248,5 +248,79 @@ describe('la porte du jeu', () => {
     const r = await post(await app(), ok())
     expect(r.statusCode).toBe(201)
     expect(inserted).toHaveLength(1)
+  })
+})
+
+// ── Où en est mon rapport ? (tâche 63) ──────────────────────────────────────
+
+const status = (a: Awaited<ReturnType<typeof app>>, code: string, key: string | null = KEY, ip = '81.2.69.160') =>
+  a.inject({ method: 'GET', url: `/api/v1/bug-reports/${encodeURIComponent(code)}`,
+    headers: { 'cf-connecting-ip': ip, ...(key ? { 'x-game-key': key } : {}) } })
+
+type Row = { code: string; status: string; fixed_in: string | null; o_status: string | null; o_fixed_in: string | null; title?: string }
+function rows(found: Row[]) {
+  q.mockImplementation(async (sql: string, params: unknown[] = []) =>
+    sql.includes('FROM bug_reports r') ? { rows: found.filter(f => f.code === params[0]) } : { rows: [] })
+}
+
+describe('le statut d’un rapport pour le joueur', () => {
+  it('le numéro : minuscules acceptées, tout le reste refusé sans requête', () => {
+    expect(parseCode(' wl-7k3f ')).toBe('WL-7K3F')
+    expect(parseCode('WL-7K3O')).toBeNull()        // O n'existe pas dans l'alphabet
+    expect(parseCode("WL-7K3F' OR 1=1")).toBeNull()
+    expect(parseCode('7K3F')).toBeNull()
+    expect(parseCode(42)).toBeNull()
+  })
+
+  it('fermée par défaut : 404', async () => {
+    delete process.env.BUG_REPORTS_ENABLED
+    const r = await status(await app(), 'WL-7K3F')
+    expect(r.statusCode).toBe(404)
+    expect(q).not.toHaveBeenCalled()
+  })
+
+  it('sans la clé du jeu : 401, la base n’est pas lue', async () => {
+    const r = await status(await app(), 'WL-7K3F', 'mauvaise-cle-de-seize')
+    expect(r.statusCode).toBe(401)
+    expect(q).not.toHaveBeenCalled()
+  })
+
+  it('corrigé : l’état et le build du correctif, rien d’autre', async () => {
+    rows([{ code: 'WL-7K3F', status: 'fixed', fixed_in: 'Build 011', o_status: null, o_fixed_in: null, title: 'secret' }])
+    const r = await status(await app(), 'wl-7k3f')
+    expect(r.statusCode).toBe(200)
+    expect(r.json()).toEqual({ id: 'WL-7K3F', status: 'fixed', fixed_in: 'Build 011' })
+    expect(r.headers['cache-control']).toBe('no-store')
+  })
+
+  it('vu : pas de build de correctif', async () => {
+    rows([{ code: 'WL-7K3F', status: 'seen', fixed_in: null, o_status: null, o_fixed_in: null }])
+    expect((await status(await app(), 'WL-7K3F')).json()).toEqual({ id: 'WL-7K3F', status: 'seen', fixed_in: null })
+  })
+
+  it('un doublon suit son rapport d’origine', async () => {
+    rows([{ code: 'WL-AAAA', status: 'duplicate', fixed_in: null, o_status: 'fixed', o_fixed_in: 'Build 012' },
+          { code: 'WL-BBBB', status: 'duplicate', fixed_in: null, o_status: 'seen', o_fixed_in: null }])
+    expect((await status(await app(), 'WL-AAAA')).json()).toEqual({ id: 'WL-AAAA', status: 'duplicate', original_status: 'fixed', fixed_in: 'Build 012' })
+    expect((await status(await app(), 'WL-BBBB')).json()).toEqual({ id: 'WL-BBBB', status: 'duplicate', original_status: 'seen', fixed_in: null })
+  })
+
+  it('inconnu, supprimé ou mal formé : 404 BUG_REPORT_NOT_FOUND', async () => {
+    rows([])
+    const r = await status(await app(), 'WL-7K3F')
+    expect(r.statusCode).toBe(404)
+    expect(r.json().code).toBe('BUG_REPORT_NOT_FOUND')
+    const bad = await status(await app(), 'n-importe-quoi')
+    expect(bad.statusCode).toBe(404)
+  })
+
+  it('la 61e demande de l’heure : 429 avec Retry-After, compteur séparé des envois', async () => {
+    rows([{ code: 'WL-7K3F', status: 'new', fixed_in: null, o_status: null, o_fixed_in: null }])
+    const a = await app()
+    for (let i = 0; i < 60; i++) expect((await status(a, 'WL-7K3F', KEY, '89.160.20.112')).statusCode).toBe(200)
+    const r = await status(a, 'WL-7K3F', KEY, '89.160.20.112')
+    expect(r.statusCode).toBe(429)
+    expect(r.headers['retry-after']).toBe('1800')
+    expect([...store.keys()].some(k => k.startsWith('bugreports:ip:'))).toBe(false)
   })
 })
