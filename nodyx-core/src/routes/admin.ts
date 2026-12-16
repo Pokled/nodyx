@@ -38,6 +38,7 @@ function mayTarget(actor: MemberAccess | undefined, targetRole: string | null | 
 }
 import { countActiveMembers, ACTIVE_MEMBERS_FROM } from '../models/memberCount'
 import { restoreAfterBan } from '../services/octoguard/bans'
+import { newBugReportsCount } from '../services/bugReportsGate'
 
 // Les couleurs du bandeau d'annonce (la barre du haut ne sait en dessiner aucune autre)
 const ANNOUNCEMENT_COLORS: readonly string[] = ['indigo', 'amber', 'green', 'red', 'sky', 'rose']
@@ -158,7 +159,10 @@ export default async function adminRoutes(app: FastifyInstance) {
       held_pending = rows[0]?.h ?? 0
       open_reports = (rows[0]?.n ?? 0) + held_pending
     }
-    return reply.send({ role: access.role, permissions: access.permissions, open_reports, held_pending })
+    // Rapports de bug d'un jeu : seulement si la porte est ouverte, et pour les admins
+    const isAdmin = access.role === 'owner' || access.role === 'admin'
+    const bug_reports_new = isAdmin ? await newBugReportsCount() : null
+    return reply.send({ role: access.role, permissions: access.permissions, open_reports, held_pending, bug_reports_new })
   })
 
   // ── Dashboard stats ────────────────────────────────────────────────────────
