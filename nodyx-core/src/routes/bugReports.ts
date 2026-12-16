@@ -2,6 +2,7 @@
  * Rapports de bug envoyés par un jeu.
  *
  *  - POST /api/v1/bug-reports            : la porte du jeu (sans compte, clé X-Game-Key)
+ *  - GET  /api/v1/bug-reports/:code      : où en est un rapport (état et build du correctif, rien d'autre)
  *  - /api/v1/admin/bug-reports/*         : la zone « Rapports de bug » de l'administration
  *
  * La porte est FERMÉE par défaut : sans BUG_REPORTS_ENABLED=true et une clé
@@ -27,13 +28,15 @@ import { logAction } from './admin'
 import * as NotificationModel from '../models/notification'
 import { io } from '../socket/io'
 import {
-  parseBugReport, codePrefix, newCode, likeEscape,
+  parseBugReport, parseCode, codePrefix, newCode, likeEscape,
   CATEGORIES, STATUSES, type BugStatus,
 } from '../services/bugReports'
 import { bugReportsEnabled } from '../services/bugReportsGate'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const PER_HOUR = 10
+/** Le jeu demande l'état de ses rapports au lancement (10 gardés au plus) : 60 par heure laisse de la marge. */
+const STATUS_PER_HOUR = 60
 const BODY_LIMIT = 3 * 1024 * 1024 + 128 * 1024
 
 function keyMatches(given: unknown): boolean {
@@ -141,6 +144,43 @@ export async function bugReportsPublicPlugin(app: FastifyInstance) {
       }
     }
     return reply.code(500).send({ error: 'Could not allocate a report number', code: 'SERVER_ERROR' })
+  })
+
+  /**
+   * Où en est mon rapport ? Le jeu garde les numéros qu'il a envoyés et affiche
+   * au joueur « Ton bug WL-7K3F est corrigé ! ». Rien d'autre ne sort : ni le
+   * titre, ni la note de l'équipe, ni la machine. Un doublon renvoie l'état du
+   * rapport d'origine, qui est celui que l'équipe fait avancer.
+   */
+  app.get('/:code', async (request: FastifyRequest<{ Params: { code: string } }>, reply: FastifyReply) => {
+    const ipKey = `bugreports:status:${getClientIp(request)}`
+    const n = await redis.incr(ipKey)
+    if (n === 1) await redis.expire(ipKey, 3600)
+    if (n > STATUS_PER_HOUR) {
+      const ttl = await redis.ttl(ipKey)
+      return reply.code(429).header('Retry-After', String(ttl > 0 ? ttl : 3600))
+        .send({ error: 'Too many requests, try again later', code: 'BUG_REPORT_RATE_LIMITED' })
+    }
+
+    if (!keyMatches(request.headers['x-game-key'])) {
+      return reply.code(401).send({ error: 'Invalid game key', code: 'BUG_REPORT_BAD_KEY' })
+    }
+
+    const code = parseCode(request.params.code)
+    if (!code) return reply.code(404).send({ error: 'Report not found', code: 'BUG_REPORT_NOT_FOUND' })
+
+    const { rows } = await db.query<{ code: string; status: BugStatus; fixed_in: string | null; o_status: BugStatus | null; o_fixed_in: string | null }>(
+      `SELECT r.code, r.status, r.fixed_in, o.status AS o_status, o.fixed_in AS o_fixed_in
+         FROM bug_reports r LEFT JOIN bug_reports o ON o.id = r.duplicate_of
+        WHERE r.code = $1`, [code])
+    const r = rows[0]
+    if (!r) return reply.code(404).send({ error: 'Report not found', code: 'BUG_REPORT_NOT_FOUND' })
+
+    reply.header('Cache-Control', 'no-store')
+    if (r.status === 'duplicate' && r.o_status) {
+      return { id: r.code, status: 'duplicate', original_status: r.o_status, fixed_in: r.o_status === 'fixed' ? r.o_fixed_in : null }
+    }
+    return { id: r.code, status: r.status, fixed_in: r.status === 'fixed' ? r.fixed_in : null }
   })
 }
 
