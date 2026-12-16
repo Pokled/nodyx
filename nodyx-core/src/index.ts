@@ -64,6 +64,7 @@ import { initOctoGuard }    from './services/octoguard'
 import { ensureEsyKeyExists } from './utils/esyKeyGen'
 import { octoguardAdminPlugin, reportsPublicPlugin } from './routes/octoguard'
 import { webhooksAdminPlugin } from './routes/webhooks'
+import { bugReportsPublicPlugin, bugReportsAdminPlugin } from './routes/bugReports'
 import { startScheduler }  from './scheduler'
 
 // trustProxy : PAS `true` (ferait confiance à un X-Forwarded-For usurpé et
@@ -224,6 +225,9 @@ server.register(settingsRoutes,  { prefix: '/api/v1/admin/settings' })
 server.register(appearanceRoutes, { prefix: '/api/v1/admin/appearance' })
 server.register(octoguardAdminPlugin, { prefix: '/api/v1/admin/octoguard' })
 server.register(webhooksAdminPlugin,  { prefix: '/api/v1/admin/webhooks' })
+// Rapports de bug envoyés par un jeu : porte fermée sauf BUG_REPORTS_ENABLED=true (+ clé)
+server.register(bugReportsPublicPlugin, { prefix: '/api/v1/bug-reports' })
+server.register(bugReportsAdminPlugin,  { prefix: '/api/v1/admin/bug-reports' })
 server.register(reportsPublicPlugin,  { prefix: '/api/v1/reports' })
 server.register(communityRoutes, { prefix: '/api/v1/communities' })
 server.register(forumRoutes,     { prefix: '/api/v1/forums' })

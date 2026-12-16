@@ -69,6 +69,8 @@
 			items: [
 				{ href: '/admin/streamer-hub', labelKey: 'anav.lbl_streamer_hub', iconPath: 'M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z' },
 				{ href: '/admin/webhooks',     labelKey: 'anav.lbl_webhooks',     iconPath: 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1 M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1' },
+				// Rapports de bug d'un jeu : seulement si la porte est ouverte sur l'instance
+				{ href: '/admin/bugs',         labelKey: 'anav.lbl_bug_reports',  iconPath: 'M8 6h8a4 4 0 014 4v4a8 8 0 01-16 0v-4a4 4 0 014-4zM12 6V3M9 3.5L10.5 6M15 3.5L13.5 6M4 12H1M23 12h-3M4.5 18L2 20M19.5 18L22 20M12 11v9' },
 			],
 		},
 		{
@@ -97,7 +99,9 @@
 							? { ...i, href: '/admin/octoguard/mutes' }
 							: i,
 					)
-					.filter((i) => mayOpenAdmin(i.href, access)),
+					.filter((i) => mayOpenAdmin(i.href, access))
+					// Rapports de bug : l'entrée n'existe que si la porte du jeu est ouverte
+					.filter((i) => i.href !== '/admin/bugs' || typeof access?.bug_reports_new === 'number'),
 			}))
 			.filter((g) => g.items.length > 0)
 	})
@@ -121,6 +125,7 @@
 
 	// Dossiers de signalement en attente (GET /admin/me) : compteur du menu
 	const openReports = $derived(((data as any).access?.open_reports as number | null) ?? 0)
+	const newBugs = $derived(((data as any).access?.bug_reports_new as number | null) ?? 0)
 
 	const isActive = (href: string, exact = false) =>
 		exact
@@ -257,6 +262,9 @@
 							{/if}
 							{#if item.href === '/admin/octoguard/reports' && openReports > 0}
 								<span class="adm-side-badge" aria-label={tFn('areports.badge_label', { n: openReports })}>{openReports}</span>
+							{/if}
+							{#if item.href === '/admin/bugs' && newBugs > 0}
+								<span class="adm-side-badge" aria-label={tFn('abugs.badge_label', { n: newBugs })}>{newBugs}</span>
 							{/if}
 							{#if item.soon}
 								<span class="adm-side-soon">{tFn('anav.soon')}</span>

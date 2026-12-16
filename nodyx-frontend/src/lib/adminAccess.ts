@@ -6,7 +6,7 @@
 
 import type { Permission } from './permissions'
 
-export type AdminAccess = { role: string | null; permissions: readonly string[] }
+export type AdminAccess = { role: string | null; permissions: readonly string[]; bug_reports_new?: number | null }
 
 // Du plus précis au plus général : la première règle dont le préfixe colle gagne.
 const RULES: Array<{ prefix: string; exact?: boolean; any: Permission[] | 'staff' }> = [

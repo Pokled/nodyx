@@ -47,6 +47,7 @@
 		ladder_engine_alert: '⚖',
 		appeal_resolved: '⚖',
 		webhook_paused: '!',
+		bug_report: '!',
 		shield_raised: '🛡',
 		shield_suggested: '🛡',
 	};
@@ -75,6 +76,8 @@
 		if (n.type === 'creation_restored') return tFn('notifications.creation_restored_label', { title: n.meta?.title ?? '' })
 		// Lot 8 : une valeur du cœur, la phrase se construit ici
 		if (n.type === 'webhook_paused') return tFn('notifications.webhook_paused_label', { name: n.meta?.name ?? '' })
+		// Rapports de bug d'un jeu : une alerte tant que la précédente n'est pas lue
+		if (n.type === 'bug_report') return tFn('notifications.bug_report_label', { code: n.meta?.code ?? '', title: n.meta?.title ?? '' })
 		// Bouclier anti-raid (lot 6) : levé par quelqu'un, levé tout seul, ou proposé
 		if (n.type === 'shield_raised') return n.meta?.reason === 'auto' ? tFn('notifications.shield_raised_auto_label') : tFn('notifications.shield_raised_label', { name: n.meta?.by ?? '' })
 		if (n.type === 'shield_suggested') return tFn(n.meta?.trigger?.kind === 'held' ? 'notifications.shield_suggested_held_label' : 'notifications.shield_suggested_accounts_label', { n: n.meta?.trigger?.count ?? '' })
@@ -242,6 +245,9 @@
 						{/if}
 						{#if notif.type === 'creation_restored' && notif.meta?.slug}
 							<a href="/creations/{encodeURIComponent(notif.meta.slug)}" class="text-xs text-[var(--nx-header-accent)] hover:text-[var(--nx-header-accent)]">{tFn('notifications.open_creation')}</a>
+						{/if}
+						{#if notif.type === 'bug_report'}
+							<a href="/admin/bugs" class="text-xs text-[var(--nx-header-accent)] hover:text-[var(--nx-header-accent)]">{tFn('notifications.open_bug_reports')}</a>
 						{/if}
 						{#if notif.type === 'webhook_paused'}
 							<a href="/admin/webhooks" class="text-xs text-[var(--nx-header-accent)] hover:text-[var(--nx-header-accent)]">{tFn('notifications.open_webhooks')}</a>

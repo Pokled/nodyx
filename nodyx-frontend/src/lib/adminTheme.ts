@@ -24,6 +24,8 @@ export const ADMIN_THEMED_ROUTES: readonly string[] = [
 	'/admin/octoguard/charter',
 	// Intégrations : les webhooks de la communauté (D38-D39)
 	'/admin/webhooks',
+	// Rapports de bug d'un jeu (16/12/2026)
+	'/admin/bugs',
 	'/admin/creations',
 	'/admin/creations/fiches',
 ]
