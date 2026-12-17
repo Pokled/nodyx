@@ -39,6 +39,22 @@ const PER_HOUR = 10
 const STATUS_PER_HOUR = 60
 const BODY_LIMIT = 3 * 1024 * 1024 + 128 * 1024
 
+/**
+ * Plafond global du jour, toutes adresses confondues. La clé du jeu voyage dans chaque copie
+ * distribuée : quelqu'un peut l'extraire, et changer d'adresse IP contourne le plafond par heure.
+ * Seuls les rapports valides comptent. BUG_REPORTS_MAX_PER_DAY (200 par défaut).
+ */
+export function maxPerDay(raw: string | undefined): number {
+  const n = Number.parseInt(raw ?? '', 10)
+  return Number.isFinite(n) && n >= 1 ? n : 200
+}
+
+/** Les secondes jusqu'à minuit UTC, quand le compteur du jour repart à zéro. */
+export function secondsToUtcMidnight(now: Date): number {
+  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)
+  return Math.max(1, Math.ceil((next - now.getTime()) / 1000))
+}
+
 function keyMatches(given: unknown): boolean {
   if (typeof given !== 'string' || !given) return false
   // Comparer des empreintes de même longueur : aucune fuite par le temps de réponse
@@ -115,6 +131,17 @@ export async function bugReportsPublicPlugin(app: FastifyInstance) {
       if (value && !checkContent(value).ok) {
         return reply.code(400).send({ error: 'This text is not allowed', code: 'BUG_REPORT_INVALID', field })
       }
+    }
+
+    const now = new Date()
+    const dayKey = `bugreports:day:${now.toISOString().slice(0, 10)}`
+    const today = await redis.incr(dayKey)
+    if (today === 1) await redis.expire(dayKey, 2 * 86400)
+    const max = maxPerDay(process.env.BUG_REPORTS_MAX_PER_DAY)
+    if (today > max) {
+      if (today === max + 1) request.log.warn({ max }, 'bug reports: daily limit reached')
+      return reply.code(429).header('Retry-After', String(secondsToUtcMidnight(now)))
+        .send({ error: 'Too many reports today, try again tomorrow', code: 'BUG_REPORT_DAILY_LIMIT' })
     }
 
     let shot: Buffer | null = null
