@@ -467,6 +467,7 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 12px;
+		flex-wrap: wrap;
 	}
 
 	.mus-track-title {
@@ -500,9 +501,11 @@
 
 	.mus-track-actions {
 		flex: none;
+		max-width: 100%;
 		display: flex;
 		align-items: center;
 		gap: 12px;
+		flex-wrap: wrap;
 	}
 
 	.mus-share-btn {

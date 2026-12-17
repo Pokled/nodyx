@@ -15,10 +15,10 @@
 	<title>{tFn('wiki_new.meta_title')}</title>
 </svelte:head>
 
-<div class="max-w-3xl mx-auto py-8 px-4">
+<div class="w-full min-w-0 max-w-3xl mx-auto py-8 px-4">
 
 	<!-- Breadcrumb -->
-	<div class="flex items-center gap-2 text-sm text-[var(--nx-text-muted)] mb-6">
+	<div class="flex min-w-0 items-center gap-2 text-sm text-[var(--nx-text-muted)] mb-6">
 		<a href="/wiki" class="hover:text-[var(--nx-text)] transition-colors">Wiki</a>
 		<span>/</span>
 		<span class="text-[var(--nx-text)]">{tFn('wiki_new.breadcrumb')}</span>
