@@ -20,7 +20,7 @@ vi.mock('./../routes/admin', () => ({ logAction: vi.fn(async () => {}) }))
 import Fastify from 'fastify'
 import sharp from 'sharp'
 import { parseBugReport, parseCode, logTail, sniffImage, newCode, codePrefix, likeEscape, LOG_MAX } from '../services/bugReports'
-import { bugReportsPublicPlugin } from '../routes/bugReports'
+import { bugReportsPublicPlugin, maxPerDay, secondsToUtcMidnight } from '../routes/bugReports'
 import { bugReportsEnabled } from '../services/bugReportsGate'
 
 const ok = (extra: Record<string, unknown> = {}) => ({
@@ -151,7 +151,7 @@ beforeEach(() => {
     return { rows: [] }
   })
 })
-afterEach(() => { delete process.env.BUG_REPORTS_ENABLED; delete process.env.BUG_REPORTS_KEY; delete process.env.BUG_REPORTS_PREFIX })
+afterEach(() => { delete process.env.BUG_REPORTS_ENABLED; delete process.env.BUG_REPORTS_KEY; delete process.env.BUG_REPORTS_PREFIX; delete process.env.BUG_REPORTS_MAX_PER_DAY })
 
 describe('la porte du jeu', () => {
   it('fermée par défaut : 404, rien n’est lu ni compté', async () => {
@@ -221,6 +221,43 @@ describe('la porte du jeu', () => {
     expect(r.headers['retry-after']).toBe('1800')
     // Une autre connexion n'est pas touchée
     expect((await post(a, ok(), KEY, '89.160.20.112')).statusCode).toBe(201)
+  })
+
+  it('plafond global du jour : au-delà, 429 BUG_REPORT_DAILY_LIMIT, quelle que soit l’adresse', async () => {
+    process.env.BUG_REPORTS_MAX_PER_DAY = '3'
+    const a = await app()
+    const ips = ['81.2.69.160', '89.160.20.112', '2.125.160.216', '216.160.83.56']
+    for (let i = 0; i < 3; i++) expect((await post(a, ok(), KEY, ips[i])).statusCode).toBe(201)
+    const r = await post(a, ok(), KEY, ips[3])
+    expect(r.statusCode).toBe(429)
+    expect(r.json().code).toBe('BUG_REPORT_DAILY_LIMIT')
+    expect(Number(r.headers['retry-after'])).toBeGreaterThan(0)
+    expect(Number(r.headers['retry-after'])).toBeLessThanOrEqual(86400)
+    expect(inserted.length).toBe(3)
+  })
+
+  it('plafond global : un rapport refusé (mauvaise clé, invalide) ne le consomme pas', async () => {
+    process.env.BUG_REPORTS_MAX_PER_DAY = '1'
+    const a = await app()
+    expect((await post(a, ok(), 'mauvaise-cle')).statusCode).toBe(401)
+    expect((await post(a, ok({ title: '' }))).statusCode).toBe(400)
+    expect((await post(a, ok())).statusCode).toBe(201)
+    expect((await post(a, ok(), KEY, '89.160.20.112')).json().code).toBe('BUG_REPORT_DAILY_LIMIT')
+  })
+
+  it('maxPerDay : 200 par défaut, une valeur absurde ne lève pas le plafond', () => {
+    expect(maxPerDay(undefined)).toBe(200)
+    expect(maxPerDay('')).toBe(200)
+    expect(maxPerDay('0')).toBe(200)
+    expect(maxPerDay('-5')).toBe(200)
+    expect(maxPerDay('abc')).toBe(200)
+    expect(maxPerDay('50')).toBe(50)
+  })
+
+  it('secondsToUtcMidnight : le temps jusqu’à minuit UTC', () => {
+    expect(secondsToUtcMidnight(new Date('2026-12-17T23:59:30Z'))).toBe(30)
+    expect(secondsToUtcMidnight(new Date('2026-12-17T00:00:00Z'))).toBe(86400)
+    expect(secondsToUtcMidnight(new Date('2026-12-17T12:00:00.500Z'))).toBe(43200)
   })
 
   it('la capture est ré-encodée en JPEG, sans ses métadonnées', async () => {
