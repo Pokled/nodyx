@@ -51,6 +51,8 @@
   "common.members_total": "{{count}} members total",
   "common.close_menu": "Close menu",
   "common.command_palette_hint": "Open command palette (Ctrl+K)",
+  "common.powered_by_nodyx": "Powered by Nodyx",
+  "common.powered_by_nodyx_title": "Nodyx v{{version}}, learn more",
   "settings.title": "Settings",
   "settings.my_account": "My account",
   "settings.version": "Nodyx v1.9.5",
