@@ -21,7 +21,7 @@
     "pg": "^8.11.5"
   },
   "devDependencies": {
-    "@sveltejs/adapter-node": "^6.0.0",
+    "@sveltejs/adapter-node": "6.0.4",
     "@sveltejs/kit": "^3.1.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@tailwindcss/vite": "4.3.3",
