@@ -13,6 +13,7 @@
 	import ChannelIcon from '$lib/components/ChannelIcon.svelte';
 	import VoiceEqualizer from '$lib/components/VoiceEqualizer.svelte';
 	import VoicePanel from '$lib/components/VoicePanel.svelte';
+	import NodyxVersionBadge from '$lib/components/NodyxVersionBadge.svelte';
 
 	const tFn = $derived($t);
 	const activeCommunityName = $derived($activeCommunityNameStore);
@@ -387,6 +388,12 @@
 	<!-- Voice controls -->
 	<VoicePanel mode="sidebar" />
 
+	<!-- « Propulsé par Nodyx », téléphone seulement : sur ordinateur, la
+	     colonne des membres porte déjà la mention (MemberSidebar). -->
+	<div class="credit-mobile">
+		<NodyxVersionBadge version={page.data.nodyxVersion ?? 'unknown'} variant="footer" />
+	</div>
+
 	<!-- Panel bottom: user group + settings gear -->
 	{#if user}
 	<div class="panel-bottom">
@@ -539,7 +546,9 @@
 	  box-shadow: inset 0 1px 0 0 var(--nx-glass-rim), 0 0 0 1px var(--nx-glass-edge);
 	  display: flex; align-items: center; gap: 8px;
 	}
+	.nodyx-sb .panel .credit-mobile { display: none; }
 	@media (max-width: 1023px) {
+	  .nodyx-sb .panel .credit-mobile { display: flex; justify-content: center; padding: 6px 12px 10px; }
 	  .nodyx-sb .panel .panel-bottom { margin: 0; border-radius: 0; box-shadow: none; border-top: 1px solid var(--nx-border-soft); background: var(--nx-surface); }
 	}
 	.nodyx-sb .panel .panel-bottom .user-group {
