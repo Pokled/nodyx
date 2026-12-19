@@ -10,6 +10,7 @@
 	import GridRenderer from '$lib/components/homepage/GridRenderer.svelte';
 	import { ambiancePalette, type ShellTheme } from '$lib/shellTheme';
 	import { shellPreview } from '$lib/shellPreview';
+	import { withAmbianceRule } from '$lib/components/homepage/followAmbiance';
 	import type { PublicExtension } from '$lib/components/homepage/extensionCatalog';
 	import type { HomepagePosition, GridLayout, GridTheme } from '$lib/types/homepage';
 	import { GRID_GOOGLE_FONTS_URL } from '$lib/types/homepage';
@@ -31,8 +32,10 @@
 	const installedWidgets = $derived((data as any).installedWidgets as Record<string, { entry: string }> ?? {});
 	const extensions = $derived(((data as { extensions?: PublicExtension[] }).extensions ?? []) satisfies PublicExtension[])
 	const gridLayout       = $derived((data as any).gridLayout as GridLayout | null ?? null);
-	const gridTheme        = $derived((data as any).gridTheme as Partial<GridTheme> ?? {});
-	const designGrid       = $derived(!!gridLayout && !!gridTheme.follow_ambiance && (($shellPreview ?? (data as any).shellTheme) as ShellTheme | null)?.version === 2);
+	// Ambiance publiée (ou son aperçu en direct) : la seule source des couleurs de la grille
+	const shellNow         = $derived(($shellPreview ?? (data as any).shellTheme ?? null) as ShellTheme | null);
+	const gridTheme        = $derived(withAmbianceRule((data as any).gridTheme as Partial<GridTheme> ?? {}, shellNow));
+	const designGrid       = $derived(!!gridLayout && !!gridTheme.follow_ambiance && shellNow?.version === 2);
 	const hasGrid          = $derived(gridLayout !== null && (gridLayout as GridLayout)?.rows?.length > 0);
 
 	// Helper: get widgets for a position from homepage builder data
@@ -230,7 +233,7 @@
 	<GridRenderer
 		layout={gridLayout!}
 		theme={gridTheme}
-		ambiance={ambiancePalette($shellPreview ?? (data as any).shellTheme)}
+		ambiance={ambiancePalette(shellNow)}
 		{instance}
 		{user}
 		{installedWidgets}

@@ -4,6 +4,7 @@
 	import GridRenderer from '$lib/components/homepage/GridRenderer.svelte'
 	import { ambiancePalette } from '$lib/shellTheme'
 	import { page as appPage } from '$app/state'
+	import { withAmbianceRule } from '$lib/components/homepage/followAmbiance'
 	import ImagePositionPicker from '$lib/components/homepage/ImagePositionPicker.svelte'
 	import type { WidgetFamily } from '$lib/components/homepage/plugins'
 	import {
@@ -391,6 +392,13 @@
 		'Space Grotesk', 'Inter', 'DM Sans', 'Sora', 'Outfit',
 		'Nunito', 'Poppins', 'Raleway', 'Rubik', 'Manrope',
 	]
+
+	// Une seule source de couleurs (followAmbiance.ts) : ambiance publiée = la grille
+	// la suit, ses couleurs à elle ne s'appliquent plus. En base v2, la police, la
+	// bordure, l'arrondi et l'ombre viennent aussi de l'Apparence.
+	const shell = $derived(((appPage.data as any).shellTheme ?? null) as { version?: number } | null)
+	const ambianceLeads = $derived(!!shell)
+	const designBase = $derived(shell?.version === 2)
 
 	function updateTheme<K extends keyof GridTheme>(key: K, value: GridTheme[K]) {
 		theme = { ...theme, [key]: value }
@@ -1535,23 +1543,21 @@
 		<!-- ── Panel : thème ─────────────────────────────────────────── -->
 		{:else if activePanel === 'theme'}
 			<div class="panel-body">
-				<!-- Préthèmes : point de départ sûr, un clic remplace tout, Réinitialiser
-				     permet toujours de revenir en arrière sans perte. -->
-				<!-- Suivre l'ambiance de l'instance (écran Apparence) : les couleurs
-				     de marque de la grille viennent de là, une seule source de vérité. -->
-				<label class="follow-amb" class:on={theme.follow_ambiance}>
-					<input type="checkbox" checked={!!theme.follow_ambiance}
-					       onchange={(e) => updateTheme('follow_ambiance', (e.currentTarget as HTMLInputElement).checked)} />
-					<span class="follow-amb-switch" aria-hidden="true"></span>
-					<span class="follow-amb-text">
-						<strong>{tFn('hpb.follow_ambiance')}</strong>
-						<small>{theme.follow_ambiance ? tFn('hpb.follow_ambiance_on') : tFn('hpb.follow_ambiance_off')}</small>
-					</span>
-				</label>
-				{#if theme.follow_ambiance}
-					<a class="follow-amb-link" href="/admin/appearance">{tFn('hpb.follow_ambiance_open')}</a>
+				<!-- Une seule source de couleurs : plus d'interrupteur. Ambiance publiée = les
+				     couleurs viennent de l'Apparence ; sinon, la grille garde les siennes. -->
+				{#if ambianceLeads}
+					<div class="amb-lead">
+						<strong>{tFn('hpb.amb_lead_title')}</strong>
+						<small>{tFn('hpb.amb_lead_text')}</small>
+						<a class="follow-amb-link" href="/admin/appearance">{tFn('hpb.follow_ambiance_open')}</a>
+					</div>
+				{:else}
+					<p class="pfield-hint amb-legacy">{tFn('hpb.amb_legacy_hint')} <a href="/admin/appearance">{tFn('hpb.follow_ambiance_open')}</a></p>
 				{/if}
 
+				{#if !ambianceLeads}
+				<!-- Préthèmes : point de départ sûr, un clic remplace tout, Réinitialiser
+				     permet toujours de revenir en arrière sans perte. -->
 				<div class="panel-section-title">{tFn('hpb.presets')}</div>
 				<div class="preset-theme-grid">
 					{#each GRID_THEME_PRESETS as p}
@@ -1612,7 +1618,9 @@
 						</div>
 					</label>
 				{/each}
+				{/if}
 
+				{#if !designBase}
 				<label class="pfield">
 					<span>{tFn('hpb.border_width', { v: theme.border_width })}</span>
 					<input type="range" min="0" max="4" step="1"
@@ -1621,8 +1629,11 @@
 					/>
 				</label>
 
+				{/if}
+
 				<div class="panel-section-title" style="margin-top:8px">{tFn('hpb.typography')}</div>
 
+				{#if !designBase}
 				<label class="pfield">
 					<span>{tFn('hpb.font')}</span>
 					<select value={theme.font_family} onchange={(e) => updateTheme('font_family', (e.target as HTMLSelectElement).value)}>
@@ -1631,6 +1642,7 @@
 						{/each}
 					</select>
 				</label>
+				{/if}
 
 				<label class="pfield">
 					<span>{tFn('hpb.font_size_base', { v: theme.font_size_base })}</span>
@@ -1651,6 +1663,7 @@
 					</select>
 				</label>
 
+				{#if !designBase}
 				<div class="panel-section-title" style="margin-top:8px">{tFn('hpb.shape')}</div>
 
 				<label class="pfield">
@@ -1667,6 +1680,7 @@
 						onchange={(e) => updateTheme('shadow', (e.target as HTMLInputElement).value)}
 					/>
 				</label>
+				{/if}
 			</div>
 		{/if}
 
@@ -1731,7 +1745,7 @@
 				{:else}
 					<GridRenderer
 						layout={draft}
-						{theme}
+						theme={withAmbianceRule(theme, shell)}
 						ambiance={ambiancePalette((appPage.data as any).shellTheme)}
 						instance={{}}
 						user={null}
@@ -2642,25 +2656,14 @@
 		outline-offset: 1px;
 		transform: translate(-50%, -50%);
 	}
-	.follow-amb {
-		position: relative; /* repère de la case cachée (voir .og-switch) */
-		display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; margin-bottom: 12px; border-radius: 10px; cursor: pointer;
-		background: #111827; border: 1px solid #1f2937;
+	.amb-lead {
+		display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; margin-bottom: 12px; border-radius: 10px;
+		background: #111827; border: 1px solid var(--nx-header-accent);
 	}
-	.follow-amb.on { border-color: var(--nx-header-accent); }
-	.follow-amb input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-	.follow-amb-switch {
-		flex-shrink: 0; position: relative; width: 32px; height: 18px; margin-top: 2px; border-radius: 999px; background: #374151; transition: background-color .2s;
-	}
-	.follow-amb-switch::after {
-		content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 999px; background: #fff;
-		transition: transform .3s var(--ease-spring);
-	}
-	.follow-amb.on .follow-amb-switch { background: var(--nx-header-accent); }
-	.follow-amb.on .follow-amb-switch::after { transform: translateX(14px); }
-	.follow-amb input:focus-visible + .follow-amb-switch { outline: 2px solid var(--nx-header-accent); outline-offset: 2px; }
-	.follow-amb-text { display: flex; flex-direction: column; gap: 2px; }
-	.follow-amb-text strong { font-size: 13px; color: #f3f4f6; font-weight: 600; }
-	.follow-amb-text small { font-size: 11.5px; color: #9ca3af; line-height: 1.35; }
+	.amb-lead strong { font-size: 13px; color: #f3f4f6; font-weight: 600; }
+	.amb-lead small { font-size: 11.5px; color: #9ca3af; line-height: 1.35; }
+	.amb-lead .follow-amb-link { margin: 4px 0 0; }
+	.amb-legacy { margin-bottom: 12px; }
+	.amb-legacy a { color: var(--nx-header-accent); }
 	.follow-amb-link { display: inline-block; margin: -4px 0 14px 2px; font-size: 12px; color: var(--nx-header-accent); }
 </style>
