@@ -32,6 +32,7 @@
 	import EditOverlay from '$lib/components/appearance/EditOverlay.svelte';
 	import { shellThemeCss, backdropSource, designFontHref, DEFAULT_SHELL_THEME, type ShellTheme } from '$lib/shellTheme';
 	import { shellPreview, identityPreview } from '$lib/shellPreview';
+	import { gridFollowsAmbiance } from '$lib/components/homepage/followAmbiance';
 	import NodyxVersionBadge from '$lib/components/NodyxVersionBadge.svelte';
 	import FloatingReactions from '$lib/components/FloatingReactions.svelte';
 	import ExternalLinkWarning from '$lib/components/ExternalLinkWarning.svelte';
@@ -740,7 +741,9 @@
 	// lisent alors les --nx-*). L'ancien accueil, sombre codé en dur, ne l'est jamais.
 	const homeDesign = $derived(
 		page.url.pathname === '/' && shellTheme.version === 2 &&
-		!!(page.data as any)?.gridLayout?.rows?.length && !!(page.data as any)?.gridTheme?.follow_ambiance
+		!!(page.data as any)?.gridLayout?.rows?.length &&
+		// même règle que l'accueil : ambiance publiée (ou en aperçu) = la grille la suit
+		gridFollowsAmbiance((page.data as any)?.gridTheme, $shellPreview ?? (data as any).shellTheme)
 	)
 	const sheetThemed = $derived(
 		// Une page d'erreur (+error.svelte) peut tomber à n'importe quelle adresse : elle suit

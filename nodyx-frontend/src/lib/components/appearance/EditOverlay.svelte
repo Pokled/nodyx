@@ -8,7 +8,6 @@
 	 * Apparence : une retouche ici se retrouve là-bas, et inversement.
 	 */
 	import { page } from '$app/state'
-	import { invalidateAll } from '$app/navigation'
 	import { t } from '$lib/i18n'
 	import { editMode, editPanel, ZONE_OF, type EditZone } from '$lib/editMode'
 	import { isDarkTheme } from '$lib/theme'
@@ -73,25 +72,10 @@
 		home: tFn('edit.zone_home'), sheet: tFn('zone.name_sheet'),
 	})
 
-	// ── Page d'accueil : « Suivre l'ambiance » (thème de la grille) ─────────
-	let gridTheme = $state<Record<string, unknown> | null>(null)
-	let gridBusy = $state(false)
-	const gridApi = (path: string, init: RequestInit = {}) => fetch(`/api/v1/admin/homepage/grid${path}`, {
-		...init, headers: { Authorization: `Bearer ${token}`, ...(init.body ? { 'Content-Type': 'application/json' } : {}) },
-	})
-	$effect(() => {
-		if ($editPanel?.zone !== 'home' || gridTheme) return
-		gridApi('').then(r => r.ok ? r.json() : null).then(j => { gridTheme = j?.theme ?? {} }).catch(() => { gridTheme = {} })
-	})
-	async function toggleFollow() {
-		if (!gridTheme) return
-		gridBusy = true
-		const next = { ...gridTheme, follow_ambiance: !gridTheme.follow_ambiance }
-		try {
-			const r = await gridApi('/draft', { method: 'PUT', body: JSON.stringify({ theme: next }) })
-			if (r.ok) { gridTheme = next; await invalidateAll() }
-		} finally { gridBusy = false }
-	}
+	// ── Page d'accueil : une seule source de couleurs (followAmbiance.ts) ────
+	// Plus d'interrupteur ici : il écrivait le thème PUBLIC de la grille sans
+	// passer par « Publier ». Ambiance publiée = la grille la suit toujours.
+	const homeFollows = $derived(!!(page.data as { shellTheme?: unknown }).shellTheme)
 </script>
 
 <svelte:window onkeydown={onKey} />
@@ -135,15 +119,7 @@
 						<div class="edp-gap"></div>
 						<IdentityControls only="banner" published={identityPublished} draft={identity} {token} onchange={(n) => appearance.setIdentity(n)} />
 						<div class="edp-follow">
-							<label class="edp-switch" class:on={!!gridTheme?.follow_ambiance}>
-								<input type="checkbox" checked={!!gridTheme?.follow_ambiance} disabled={!gridTheme || gridBusy} onchange={toggleFollow} />
-								<span class="edp-knob" aria-hidden="true"></span>
-								<span>
-									<strong>{tFn('hpb.follow_ambiance')}</strong>
-									<small>{gridTheme?.follow_ambiance ? tFn('hpb.follow_ambiance_on') : tFn('hpb.follow_ambiance_off')}</small>
-									<small class="edp-live">{tFn('edit.follow_live')}</small>
-								</span>
-							</label>
+							<p class="edp-home">{homeFollows ? tFn('edit.home_follows') : tFn('edit.home_own_colors')}</p>
 							<a class="edp-link" href="/admin/homepage/builder">{tFn('edit.open_builder')}</a>
 						</div>
 					{/if}
@@ -184,16 +160,6 @@
 	.edp-note { font-size: 12.5px; color: #9ca3af; margin-bottom: 16px; line-height: 1.45; }
 	.edp-gap { height: 22px; }
 	.edp-follow { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }
-	.edp-switch { position: relative; /* repère de la case cachée (voir .og-switch) */ display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: #111827; border: 1px solid #1f2937; cursor: pointer; }
-	.edp-switch.on { border-color: var(--nx-header-accent); }
-	.edp-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-	.edp-knob { flex-shrink: 0; position: relative; width: 32px; height: 18px; margin-top: 2px; border-radius: 999px; background: #374151; transition: background-color .2s; }
-	.edp-knob::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 999px; background: #fff; transition: transform .3s var(--ease-spring); }
-	.edp-switch.on .edp-knob { background: var(--nx-header-accent); }
-	.edp-switch.on .edp-knob::after { transform: translateX(14px); }
-	.edp-switch input:focus-visible + .edp-knob { outline: 2px solid var(--nx-header-accent); outline-offset: 2px; }
-	.edp-switch strong { display: block; font-size: 13px; color: #f3f4f6; }
-	.edp-switch small { display: block; font-size: 11.5px; color: #9ca3af; line-height: 1.35; margin-top: 2px; }
-	.edp-switch .edp-live { color: #6b7280; font-style: italic; }
+	.edp-home { margin: 0; padding: 10px 12px; border-radius: 10px; background: #111827; border: 1px solid #1f2937; font-size: 12px; line-height: 1.4; color: #9ca3af; }
 	.edp-link { font-size: 12.5px; color: var(--nx-header-accent); align-self: flex-start; }
 </style>

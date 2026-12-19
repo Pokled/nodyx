@@ -18,6 +18,7 @@
 	import { historyStart, historyPush, historyUndo, historyRedo, publishStatus, blockTitle, structureBlocks, withHidden, withPhone, moveToward, withFond, aloneInRow } from '$lib/homepage/editorState'
 	import { visibleFields, defaultsFor } from '$lib/homepage/fields'
 	import { ambiancePalette, type ShellTheme } from '$lib/shellTheme'
+	import { withAmbianceRule } from '$lib/components/homepage/followAmbiance'
 	import { shellPreview } from '$lib/shellPreview'
 	import { onlineMembersStore, presenceReadyStore } from '$lib/socket'
 	import { liveOnlineCount, withOnlineCount } from '$lib/presence'
@@ -241,7 +242,8 @@
 
 	// ── Thème : la page de l'éditeur ressemble à la page publiée ──────────────
 	const shellTheme = $derived(($shellPreview ?? (page.data as { shellTheme?: ShellTheme | null }).shellTheme ?? null) as ShellTheme | null)
-	const gridTheme = $derived((data.theme ?? {}) as Partial<GridTheme>)
+	// Même règle que l'accueil : ambiance publiée = seule source des couleurs
+	const gridTheme = $derived(withAmbianceRule((data.theme ?? {}) as Partial<GridTheme>, shellTheme))
 	const designPage = $derived(!!gridTheme.follow_ambiance && shellTheme?.version === 2)
 	const DEVICE_W = { desktop: '100%', tablet: '820px', phone: '390px' } as const
 
