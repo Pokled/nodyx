@@ -24,7 +24,7 @@
   "dependencies": {
     "@fastify/cors": "11.4.3",
     "@fastify/multipart": "10.1.10",
-    "@fastify/static": "^10.1.12",
+    "@fastify/static": "^11.0.0",
     "@types/adm-zip": "^0.6.0",
     "@types/pg": "8.23.1",
     "adm-zip": "0.6.1",
