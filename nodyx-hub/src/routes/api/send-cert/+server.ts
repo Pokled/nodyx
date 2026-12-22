@@ -62,7 +62,7 @@ function classifyVuln(path: string, ua: string, method: string): { owasp: string
 }
 
 export const POST: RequestHandler = async ({ request }) => {
-  // Auth — session cookie vérifiée par le layout
+  // Accès : session vérifiée par src/hooks.server.ts (le layout ne protège pas les routes +server.ts)
   const { incidentId } = await request.json().catch(() => ({})) as { incidentId?: string }
 
   if (!incidentId || !/^HP-[A-Z0-9]+-[A-Z0-9]+$/.test(incidentId)) {
