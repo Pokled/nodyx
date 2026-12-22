@@ -11,6 +11,13 @@
   let blockReason = $state('');
   let archiveModal = $state<null | { days: number; preview: number }>(null);
   let showArchived = $state(false);
+  // Suppression définitive : on redemande le slug, tapé à la main.
+  let deleteModal = $state<null | { id: number; slug: string; name: string; url: string }>(null);
+  let deleteConfirm = $state('');
+  function ouvrirSuppression(inst: { id: number; slug: string; name: string; url: string }) {
+    deleteModal = { id: inst.id, slug: inst.slug, name: inst.name, url: inst.url };
+    deleteConfirm = '';
+  }
 
   // Vue principale : on EXCLUT les archivées par défaut. La section 'archivées'
   // dépliable plus bas les expose pour reverse / inspection.
@@ -104,7 +111,9 @@
   {/if}
   {#if form?.success}
     <div style="background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);border-radius:8px;padding:0.75rem 1rem;color:#6ee7b7;font-size:0.875rem;margin-bottom:1rem;">
-      {form.action === 'block' ? 'Instance bannie avec succès.' : 'Instance restaurée avec succès.'}
+      {form.action === 'block' ? 'Instance bannie avec succès.'
+        : form.action === 'delete' ? `Fiche « ${form.name} » supprimée de l'annuaire.`
+        : 'Instance restaurée avec succès.'}
     </div>
   {/if}
 
@@ -226,6 +235,17 @@
                       <button type="submit" class="btn-success" style="padding:0.25rem 0.625rem;font-size:0.7rem;">Restaurer</button>
                     </form>
                   {/if}
+                  {#if inst.status === 'active' || inst.status === 'pending'}
+                    <button
+                      type="button"
+                      onclick={() => ouvrirSuppression(inst)}
+                      style="
+                        padding:0.25rem 0.5rem;font-size:0.7rem;cursor:pointer;border-radius:4px;
+                        background:transparent;color:#f87171;border:1px solid rgba(239,68,68,0.35);
+                      "
+                      title="Effacer définitivement la fiche de l'annuaire (demande de retrait d'un admin)"
+                    >Supprimer</button>
+                  {/if}
                 </div>
               </td>
             </tr>
@@ -287,6 +307,17 @@
                         border:1px solid rgba(16,185,129,0.3);
                       " title="Sortir de l'archive et remettre dans la vue principale">↺ Restaurer</button>
                     </form>
+                    {#if inst.status === 'active' || inst.status === 'pending'}
+                      <button
+                        type="button"
+                        onclick={() => ouvrirSuppression(inst)}
+                        style="
+                          padding:0.25rem 0.5rem;font-size:0.7rem;cursor:pointer;border-radius:4px;
+                          background:transparent;color:#f87171;border:1px solid rgba(239,68,68,0.35);
+                        "
+                        title="Effacer définitivement la fiche de l'annuaire (demande de retrait d'un admin)"
+                      >Supprimer</button>
+                    {/if}
                   </td>
                 </tr>
               {/each}
@@ -332,6 +363,54 @@
           <button type="button" onclick={() => blockModal = null} class="btn-primary" style="flex:1;">Annuler</button>
           <button type="submit" class="btn-danger" style="flex:1;" disabled={!blockReason.trim()}>
             Confirmer le bannissement
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+{/if}
+
+<!-- Suppression définitive : ce qui part, puis le slug à retaper -->
+{#if deleteModal}
+  <div style="
+    position:fixed;inset:0;z-index:1000;
+    background:rgba(2,4,8,0.85);backdrop-filter:blur(6px);
+    display:flex;align-items:center;justify-content:center;padding:1rem;
+  " role="presentation" onclick={(e) => { if (e.target === e.currentTarget) deleteModal = null; }}>
+    <div class="glass-card" role="dialog" aria-modal="true" aria-labelledby="delete-titre" style="width:100%;max-width:480px;padding:2rem;">
+      <h2 id="delete-titre" style="font-size:1rem;font-weight:700;color:#f1f5f9;margin:0 0 0.75rem;">
+        Supprimer <span style="color:#fca5a5;">{deleteModal.name}</span> de l'annuaire
+      </h2>
+      <p style="font-size:0.8rem;color:#94a3b8;margin:0 0 0.75rem;line-height:1.5;">
+        À utiliser quand un admin demande le retrait de sa communauté et n'a plus le jeton de son instance.
+      </p>
+      <ul style="font-size:0.8rem;color:#94a3b8;margin:0 0 1rem;padding-left:1.1rem;line-height:1.6;list-style:disc;">
+        <li>La fiche est effacée : nom, description, e-mail de l'admin, statistiques, fichiers partagés.</li>
+        <li><span style="font-family:monospace;color:#cbd5e1;">{deleteModal.url}</span> ne mène plus nulle part.</li>
+        <li>Si l'instance tourne encore, elle reste hors de l'annuaire : son admin devra la réinscrire.</li>
+        <li>On ne peut pas revenir en arrière. Pour seulement la cacher, l'archivage suffit.</li>
+      </ul>
+
+      <form method="POST" action="?/delete" use:enhance={() => { return async ({ update }) => { deleteModal = null; await update(); }; }}>
+        <input type="hidden" name="id" value={deleteModal.id} />
+        <input type="hidden" name="slug" value={deleteModal.slug} />
+        <input type="hidden" name="name" value={deleteModal.name} />
+        <label for="delete-confirm" style="display:block;font-size:0.75rem;color:#64748b;margin-bottom:0.5rem;">
+          Pour confirmer, tape <strong style="font-family:monospace;color:#cbd5e1;">{deleteModal.slug}</strong>
+        </label>
+        <input
+          id="delete-confirm"
+          name="confirm"
+          bind:value={deleteConfirm}
+          autocomplete="off"
+          spellcheck="false"
+          class="input-dark"
+          style="width:100%;margin-bottom:1.25rem;font-family:monospace;"
+        />
+        <div style="display:flex;gap:0.75rem;">
+          <button type="button" onclick={() => deleteModal = null} class="btn-primary" style="flex:1;">Annuler</button>
+          <button type="submit" class="btn-danger" style="flex:1;" disabled={deleteConfirm.trim() !== deleteModal.slug}>
+            Supprimer définitivement
           </button>
         </div>
       </form>

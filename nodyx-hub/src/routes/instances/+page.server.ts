@@ -1,6 +1,6 @@
 import type { PageServerLoad, Actions } from './$types';
 import { getAllInstances, archiveInactiveInstances, unarchiveInstance, pingInstance, geolocateAllMissing } from '$lib/server/pg.js';
-import { blockInstance, unblockInstance, setTrusted } from '$lib/server/pg.js';
+import { blockInstance, unblockInstance, setTrusted, deleteInstance } from '$lib/server/pg.js';
 import { fail } from '@sveltejs/kit';
 
 export const load: PageServerLoad = async () => {
@@ -54,6 +54,22 @@ export const actions: Actions = {
     if (!id) return fail(400, { error: 'ID manquant' });
     await unarchiveInstance(id);
     return { success: true, action: 'unarchive' };
+  },
+
+  // Suppression définitive (voir deleteInstance). Le slug tapé à la main doit
+  // être celui de la fiche : c'est la confirmation.
+  delete: async ({ request }) => {
+    const form    = await request.formData();
+    const id      = Number(form.get('id'));
+    const slug    = String(form.get('slug') ?? '');
+    const confirm = String(form.get('confirm') ?? '').trim();
+    if (!id || !slug) return fail(400, { error: 'ID manquant' });
+    if (confirm !== slug) return fail(400, { error: `Pour confirmer, tape exactement « ${slug} ».` });
+    const r = await deleteInstance(id, slug);
+    if (r === 'introuvable') return fail(404, { error: 'Cette fiche n\'existe plus.' });
+    if (r === 'bannie') return fail(409, { error: 'Instance bannie : restaure-la d\'abord, sinon le bannissement disparaît avec la fiche.' });
+    if (r === 'dns') return fail(409, { error: 'Cette fiche a un enregistrement DNS Cloudflare : Olympus ne peut pas l\'effacer.' });
+    return { success: true, action: 'delete', name: String(form.get('name') ?? slug) };
   },
 
   // Ping manuel : Olympus contacte l'instance et update last_seen si elle

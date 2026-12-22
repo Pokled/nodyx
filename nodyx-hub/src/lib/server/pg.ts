@@ -211,6 +211,32 @@ export async function unblockInstance(id: number): Promise<void> {
   );
 }
 
+// Suppression définitive d'une fiche de l'annuaire, pour l'admin qui demande
+// le retrait mais n'a plus le jeton de son instance (la route DELETE du cœur
+// l'exige). Ses fichiers partagés (directory_assets) partent avec elle.
+// Refusée pour une instance BLOQUÉE (tout statut autre que active/pending :
+// « banned » côté Olympus, « suspended » côté base) : le blocage disparaîtrait
+// avec la fiche et le slug redeviendrait libre. Refusée aussi si la fiche a un
+// enregistrement DNS Cloudflare : Olympus n'a pas la clé pour l'effacer.
+// Le slug est redemandé et vérifié dans la même requête : aucune autre fiche
+// ne peut partir par erreur.
+export type ResultatSuppression = 'ok' | 'introuvable' | 'bannie' | 'dns';
+export async function deleteInstance(id: number, slug: string): Promise<ResultatSuppression> {
+  const pool = getPool();
+  const { rows } = await pool.query(
+    `DELETE FROM directory_instances
+      WHERE id = $1 AND slug = $2 AND status IN ('active', 'pending') AND cloudflare_record_id IS NULL
+      RETURNING id`,
+    [id, slug]
+  );
+  if (rows.length) return 'ok';
+  const r = await pool.query<{ status: string }>(
+    `SELECT status FROM directory_instances WHERE id = $1 AND slug = $2`, [id, slug]
+  );
+  if (!r.rows.length) return 'introuvable';
+  return ['active', 'pending'].includes(r.rows[0].status) ? 'dns' : 'bannie';
+}
+
 export async function getStats() {
   const pool = getPool();
   const { rows } = await pool.query(`
