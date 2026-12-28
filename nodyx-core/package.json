@@ -60,12 +60,12 @@
     "@types/web-push": "3.6.4",
     "@vitest/coverage-v8": "^5.1.2",
     "tsx": "4.23.16",
-    "typescript": "7.0.2",
-    "vite": "~8.4.4",
+    "typescript": "7.1.2",
+    "vite": "~8.4.6",
     "vitest": "^5.0.3"
   },
   "optionalDependencies": {
-    "re2": "1.27.2",
+    "re2": "1.27.3",
     "node-gyp": "file:vendor/node-gyp-vide"
   },
   "overrides": {
