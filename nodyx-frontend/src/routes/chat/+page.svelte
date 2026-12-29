@@ -1515,10 +1515,10 @@
 					</span>
 					{#if canModerateContent}
 						<button onclick={() => s?.emit('chat:pin', { channelId: selectedChannel?.id, messageId: null })}
-						        class="ml-auto shrink-0 transition-colors w-4 h-4 flex items-center justify-center text-sm leading-none" style="color: var(--nx-text-muted)" title={tFn('chat.unpin')}>×</button>
+						        class="ml-auto shrink-0 transition-colors w-4 h-4 flex items-center justify-center text-sm leading-none" style="color: var(--nx-text-muted)" title={tFn('chat.unpin')} aria-label={tFn('chat.unpin')}>×</button>
 					{:else}
 						<button onclick={() => showPinned = false}
-						        class="ml-auto shrink-0 transition-colors w-4 h-4 flex items-center justify-center text-sm leading-none" style="color: var(--nx-text-muted)" title={tFn('chat.hide')}>×</button>
+						        class="ml-auto shrink-0 transition-colors w-4 h-4 flex items-center justify-center text-sm leading-none" style="color: var(--nx-text-muted)" title={tFn('chat.hide')} aria-label={tFn('chat.hide')}>×</button>
 					{/if}
 				</div>
 			{/if}
@@ -1528,6 +1528,9 @@
 			<div
                 class="absolute inset-0 overflow-y-auto px-0 py-3 space-y-0 custom-scrollbar"
                 bind:this={messagesEl}
+                role="log"
+                aria-live="polite"
+                aria-label={selectedChannel.name}
                 onscroll={handleScroll}
                 style="scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--nx-text) 6%, transparent) transparent"
             >
@@ -1727,7 +1730,7 @@
 								<span class="w-px h-4 mx-0.5" style="background: color-mix(in srgb, var(--nx-text) 7%, transparent)"></span>
 								<!-- Réagir (full picker) -->
 								<div data-picker class="relative">
-									<button onclick={() => toggleEmojiPicker(msg.id)} title={tFn('chat.more')}
+									<button onclick={() => toggleEmojiPicker(msg.id)} title={tFn('chat.more')} aria-label={tFn('chat.more')} aria-haspopup="true" aria-expanded={pickerMsgId === msg.id}
 									        class="w-7 h-7 flex items-center justify-center transition-colors" style="color: var(--nx-text-muted)"
 									        onmouseenter={(e) => (e.currentTarget as HTMLElement).style.color = 'var(--nx-accent-2-soft)'}
 									        onmouseleave={(e) => (e.currentTarget as HTMLElement).style.color = 'var(--nx-text-muted)'}>
@@ -1741,7 +1744,7 @@
 								</div>
 								<span class="w-px h-4 mx-0.5" style="background: color-mix(in srgb, var(--nx-text) 7%, transparent)"></span>
 								<!-- Répondre -->
-								<button onclick={() => startReply(msg)} title={tFn('chat.reply')}
+								<button onclick={() => startReply(msg)} title={tFn('chat.reply')} aria-label={tFn('chat.reply')}
 								        class="w-7 h-7 flex items-center justify-center transition-colors" style="color: var(--nx-text-muted)"
 								        onmouseenter={(e) => (e.currentTarget as HTMLElement).style.color = 'var(--nx-accent-2-soft)'}
 								        onmouseleave={(e) => (e.currentTarget as HTMLElement).style.color = 'var(--nx-text-muted)'}>
@@ -1758,7 +1761,7 @@
 								{/if}
 								{#if msg.author_id === userId && !msg.game}
 									<!-- Modifier (un tirage du serveur ne se réécrit pas, il se supprime) -->
-									<button onclick={() => startEdit(msg)} title={tFn('common.edit')}
+									<button onclick={() => startEdit(msg)} title={tFn('common.edit')} aria-label={tFn('common.edit')}
 									        class="w-7 h-7 flex items-center justify-center transition-colors" style="color: var(--nx-text-muted)"
 									        onmouseenter={(e) => (e.currentTarget as HTMLElement).style.color = 'var(--nx-accent-2-soft)'}
 									        onmouseleave={(e) => (e.currentTarget as HTMLElement).style.color = 'var(--nx-text-muted)'}>
@@ -1767,7 +1770,7 @@
 								{/if}
 								{#if canModerateContent}
 									<!-- Épingler -->
-									<button onclick={() => pinMessage(msg)} title={pinnedMessage?.id === msg.id ? tFn('common.unpin') : tFn('common.pin')}
+									<button onclick={() => pinMessage(msg)} title={pinnedMessage?.id === msg.id ? tFn('common.unpin') : tFn('common.pin')} aria-label={pinnedMessage?.id === msg.id ? tFn('common.unpin') : tFn('common.pin')}
 									        class="w-7 h-7 flex items-center justify-center transition-colors" style="color: {pinnedMessage?.id === msg.id ? 'var(--nx-accent-2-soft)' : 'var(--nx-text-muted)'}"
 									        onmouseenter={(e) => (e.currentTarget as HTMLElement).style.color = 'var(--nx-accent-2-soft)'}
 									        onmouseleave={(e) => (e.currentTarget as HTMLElement).style.color = pinnedMessage?.id === msg.id ? 'var(--nx-accent-2-soft)' : 'var(--nx-text-muted)'}>
@@ -1776,7 +1779,7 @@
 								{/if}
 								{#if msg.author_id === userId || canModerateContent}
 									<!-- Supprimer -->
-									<button onclick={() => confirmDelete(msg.id)} title={tFn('common.delete')}
+									<button onclick={() => confirmDelete(msg.id)} title={tFn('common.delete')} aria-label={tFn('common.delete')}
 									        class="w-7 h-7 flex items-center justify-center transition-colors" style="color: var(--nx-text-muted)"
 									        onmouseenter={(e) => (e.currentTarget as HTMLElement).style.color = '#ef4444'}
 									        onmouseleave={(e) => (e.currentTarget as HTMLElement).style.color = 'var(--nx-text-muted)'}>
@@ -1794,7 +1797,7 @@
 									</button>
 								{/if}
 								<!-- Copier -->
-								<button onclick={() => { navigator.clipboard.writeText(msg.content?.replace(/<[^>]*>/g, '') ?? '') }} title={tFn('common.copy')}
+								<button onclick={() => { navigator.clipboard.writeText(msg.content?.replace(/<[^>]*>/g, '') ?? '') }} title={tFn('common.copy')} aria-label={tFn('common.copy')}
 								        class="w-7 h-7 flex items-center justify-center transition-colors" style="color: var(--nx-text-muted)"
 								        onmouseenter={(e) => (e.currentTarget as HTMLElement).style.color = 'var(--nx-text-muted)'}
 								        onmouseleave={(e) => (e.currentTarget as HTMLElement).style.color = 'var(--nx-text-muted)'}>
@@ -2040,7 +2043,7 @@
 					<div class="flex items-center gap-0.5 shrink-0 pb-0.5">
 						<!-- Emoji -->
 						<div class="relative" data-emoji-picker>
-							<button onclick={() => showComposerEmoji = !showComposerEmoji} title={tFn('chat.emoji')}
+							<button onclick={() => showComposerEmoji = !showComposerEmoji} title={tFn('chat.emoji')} aria-label={tFn('chat.emoji')} aria-haspopup="true" aria-expanded={showComposerEmoji}
 							        class="w-7 h-7 flex items-center justify-center transition-colors"
 							        style="color: {showComposerEmoji ? 'var(--nx-accent-2-soft)' : 'var(--nx-text-muted)'}">
 								<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 10h.01M15 10h.01M8.5 14.5c.9.8 2.1 1.3 3.5 1.3s2.6-.5 3.5-1.3"/></svg>
@@ -2053,18 +2056,18 @@
 						</div>
 						<!-- GIF -->
 						<button data-gif-picker onclick={() => { showGifPicker = !showGifPicker; if (showGifPicker && gifProvider) gifQuery = ''; }}
-						        title={tFn('chat.gif')}
+						        title={tFn('chat.gif')} aria-label={tFn('chat.gif')} aria-haspopup="true" aria-expanded={showGifPicker}
 						        class="w-7 h-7 flex items-center justify-center text-[10px] font-black uppercase tracking-wide transition-colors"
 						        style="color: {showGifPicker ? 'var(--nx-accent-2-soft)' : 'var(--nx-text-muted)'}; background: {showGifPicker ? 'rgb(var(--nx-accent-2-rgb) / .12)' : 'transparent'}">GIF</button>
 						<!-- Poll -->
-						<button onclick={() => showPollCreator = true} title={tFn('chat.new_poll')}
+						<button onclick={() => showPollCreator = true} title={tFn('chat.new_poll')} aria-label={tFn('chat.new_poll')}
 						        class="w-7 h-7 flex items-center justify-center transition-colors" style="color: var(--nx-text-muted)"
 						        onmouseenter={(e) => (e.currentTarget as HTMLElement).style.color = 'var(--nx-accent-2-soft)'}
 						        onmouseleave={(e) => (e.currentTarget as HTMLElement).style.color = 'var(--nx-text-muted)'}>
 							<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
 						</button>
 						<!-- Rich editor -->
-						<button onclick={openRichCompose} title={tFn('chat.rich_editor')}
+						<button onclick={openRichCompose} title={tFn('chat.rich_editor')} aria-label={tFn('chat.rich_editor')}
 						        class="w-7 h-7 flex items-center justify-center transition-colors" style="color: var(--nx-text-muted)"
 						        onmouseenter={(e) => (e.currentTarget as HTMLElement).style.color = 'var(--nx-accent-2-soft)'}
 						        onmouseleave={(e) => (e.currentTarget as HTMLElement).style.color = 'var(--nx-text-muted)'}>
@@ -2076,7 +2079,7 @@
 						<button onclick={() => sendMessage()} disabled={!inputText.trim() || isRateLimited || prechecking}
 						        class="w-7 h-7 flex items-center justify-center transition-all disabled:opacity-30 disabled:cursor-not-allowed"
 						        style="background: {isRateLimited ? 'rgba(239,68,68,.3)' : inputText.trim() ? 'linear-gradient(135deg, var(--nx-accent-2-strong), var(--nx-cyan-deep))' : 'color-mix(in srgb, var(--nx-text) 6%, transparent)'}; color: {inputText.trim() ? '#fff' : 'var(--nx-text-muted)'}"
-						        title={isRateLimited ? tFn('chat.antispam_loading') : tFn('chat.send')}>
+						        title={isRateLimited ? tFn('chat.antispam_loading') : tFn('chat.send')} aria-label={isRateLimited ? tFn('chat.antispam_loading') : tFn('chat.send')}>
 							{#if isRateLimited}
 								<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
 							{:else}
