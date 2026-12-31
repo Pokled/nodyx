@@ -34,7 +34,7 @@
     "fastify": "^5.12.10",
     "ioredis": "6.2.0",
     "jsonwebtoken": "9.0.3",
-    "music-metadata": "^11.16.1",
+    "music-metadata": "^13.6.1",
     "nodemailer": "^10.6.7",
     "otplib": "13.6.0",
     "pdfkit": "^0.21.0",
